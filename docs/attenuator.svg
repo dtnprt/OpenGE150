@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="360" viewBox="0 0 760 360" font-family="DejaVu Sans, Arial, sans-serif" font-size="14">
+  <rect width="760" height="360" fill="#ffffff"/>
+  <text x="380" y="28" text-anchor="middle" font-size="18" font-weight="bold">Abschwächer Line-Pegel → Gitarreneingang (ca. −21 dB)</text>
+
+  <!-- Quelle -->
+  <rect x="30" y="80" width="150" height="110" rx="6" fill="#f3f3f3" stroke="#333" stroke-width="2"/>
+  <text x="105" y="104" text-anchor="middle" font-weight="bold">Quelle</text>
+  <text x="105" y="124" text-anchor="middle">PC / Handy</text>
+  <text x="105" y="142" text-anchor="middle">3,5-mm-Klinke</text>
+  <text x="105" y="164" text-anchor="middle" font-size="12">Spitze = links (L)</text>
+  <text x="105" y="180" text-anchor="middle" font-size="12">Ring (R) offen lassen</text>
+
+  <!-- Signalleitung -->
+  <circle cx="180" cy="110" r="4" fill="#000"/>
+  <line x1="180" y1="110" x2="260" y2="110" stroke="#000" stroke-width="2"/>
+  <!-- R1 -->
+  <rect x="260" y="98" width="90" height="24" fill="#fff" stroke="#000" stroke-width="2"/>
+  <text x="305" y="90" text-anchor="middle" font-weight="bold">R1  10 kΩ</text>
+  <line x1="350" y1="110" x2="500" y2="110" stroke="#000" stroke-width="2"/>
+  <!-- Knoten -->
+  <circle cx="420" cy="110" r="5" fill="#000"/>
+  <!-- R2 nach Masse -->
+  <line x1="420" y1="110" x2="420" y2="150" stroke="#000" stroke-width="2"/>
+  <rect x="408" y="150" width="24" height="70" fill="#fff" stroke="#000" stroke-width="2"/>
+  <text x="396" y="180" text-anchor="end" font-weight="bold">R2  1 kΩ</text>
+  <text x="396" y="198" text-anchor="end" font-size="12">(oder 2,2-kΩ-Trimmer)</text>
+  <line x1="420" y1="220" x2="420" y2="262" stroke="#000" stroke-width="2"/>
+
+  <!-- Massebus -->
+  <line x1="180" y1="262" x2="560" y2="262" stroke="#000" stroke-width="2"/>
+  <circle cx="180" cy="262" r="4" fill="#000"/>
+  <circle cx="420" cy="262" r="5" fill="#000"/>
+  <circle cx="560" cy="262" r="4" fill="#000"/>
+  <line x1="105" y1="190" x2="105" y2="262" stroke="#000" stroke-width="2"/>
+  <line x1="105" y1="262" x2="180" y2="262" stroke="#000" stroke-width="2"/>
+  <text x="105" y="212" text-anchor="middle" font-size="12" transform="rotate(0)"> </text>
+  <!-- Massesymbol -->
+  <line x1="420" y1="262" x2="420" y2="278" stroke="#000" stroke-width="2"/>
+  <line x1="404" y1="278" x2="436" y2="278" stroke="#000" stroke-width="2"/>
+  <line x1="410" y1="285" x2="430" y2="285" stroke="#000" stroke-width="2"/>
+  <line x1="416" y1="292" x2="424" y2="292" stroke="#000" stroke-width="2"/>
+  <text x="110" y="256" font-size="12">Hülse</text>
+
+  <!-- Ausgang -->
+  <line x1="500" y1="110" x2="560" y2="110" stroke="#000" stroke-width="2"/>
+  <rect x="560" y="80" width="170" height="110" rx="6" fill="#f3f3f3" stroke="#333" stroke-width="2"/>
+  <text x="645" y="104" text-anchor="middle" font-weight="bold">GE150</text>
+  <text x="645" y="124" text-anchor="middle">Gitarren-Eingang</text>
+  <text x="645" y="142" text-anchor="middle">6,3-mm-Klinke (TS)</text>
+  <text x="645" y="164" text-anchor="middle" font-size="12">Spitze = Signal</text>
+  <text x="645" y="180" text-anchor="middle" font-size="12">Hülse = Masse</text>
+  <line x1="560" y1="190" x2="560" y2="262" stroke="#000" stroke-width="2"/>
+
+  <text x="380" y="326" text-anchor="middle" font-size="13">Dämpfung = R2 / (R1 + R2) = 1 k / 11 k ≈ 0,09 (−21 dB); Quellimpedanz ≈ 11 kΩ (wie ein Tonabnehmer)</text>
+  <text x="380" y="346" text-anchor="middle" font-size="13">Line 2 Vrms → ca. 180 mVrms. Bei Brummen: USB-/Audio-Trenntrafo 1:1 zwischen Quelle und Teiler.</text>
+</svg>

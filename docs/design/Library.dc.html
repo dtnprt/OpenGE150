@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>OpenGE150 Bibliothek</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0f1115}
+a{color:#9aa3b0;text-decoration:none}a:hover{color:#e9e7e2}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid #f0a93b;outline-offset:2px}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;border:1px solid #2a303a;border-radius:10px;font-size:13.5px}
+.t tbody tr:last-child td{border-bottom:0}
+</style>
+</helmet>
+<div style="min-height:820px;background:#0f1115;color:#e9e7e2;font-family:Inter,system-ui,sans-serif;font-size:14px;display:flex;flex-direction:column">
+
+<header style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:16px 24px;border-bottom:1px solid #232830;background:#12151a">
+  <div style="display:flex;align-items:center;gap:32px;flex-wrap:wrap">
+    <div style="display:flex;align-items:center;gap:10px">
+      <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="#f0a93b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 14h4l3-8 4 16 4-12 2 4h7"/></svg>
+      <span style="font-size:18px;font-weight:700;letter-spacing:.2px">OpenGE150</span>
+    </div>
+    <nav style="display:flex;gap:6px;flex-wrap:wrap">
+      <a href="Main.dc.html" style="padding:8px 14px;border-radius:8px">Editor</a>
+      <a href="Library.dc.html" aria-current="page" style="padding:8px 14px;border-radius:8px;background:#232830;color:#e9e7e2;font-weight:600">Bibliothek</a>
+      <a href="Device.dc.html" style="padding:8px 14px;border-radius:8px">Gerätedisplay</a>
+    </nav>
+  </div>
+  <div style="display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:999px;background:#17201d;border:1px solid #27483e">
+    <span style="width:9px;height:9px;border-radius:50%;background:#46c2a0"></span>
+    <span style="color:#9fe0cb;font-weight:500">Verbunden</span>
+    <span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#9aa3b0">OpenGE150 MIDI · GD32 v3.1</span>
+  </div>
+</header>
+
+<main style="display:flex;flex-wrap:wrap;gap:20px;padding:24px;align-items:flex-start;flex:1">
+
+  <div style="flex:999 1 620px;min-width:0;display:flex;flex-direction:column;gap:20px">
+
+    <section aria-labelledby="h-models" style="background:#171a20;border:1px solid #232830;border-radius:14px;padding:20px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+        <h2 id="h-models" style="margin:0;font-size:18px;font-weight:700">Modelle</h2>
+        <span style="font-size:12.5px;color:#9aa3b0">NAM A2-Lite · je 7,5 KB · Lautheit wird beim Packen angeglichen</span>
+      </div>
+      <table class="t">
+        <thead>
+          <tr>
+            <th scope="col" style="width:8%;text-align:left;padding:10px 14px;color:#9aa3b0;font-weight:600;font-size:12px;border-bottom:1px solid #2a303a;background:#1e232b">Slot</th>
+            <th scope="col" style="width:24%;text-align:left;padding:10px 14px;color:#9aa3b0;font-weight:600;font-size:12px;border-bottom:1px solid #2a303a;background:#1e232b">Name</th>
+            <th scope="col" style="width:40%;text-align:left;padding:10px 14px;color:#9aa3b0;font-weight:600;font-size:12px;border-bottom:1px solid #2a303a;background:#1e232b">Quelle</th>
+            <th scope="col" style="width:14%;text-align:right;padding:10px 14px;color:#9aa3b0;font-weight:600;font-size:12px;border-bottom:1px solid #2a303a;background:#1e232b">Trim</th>
+            <th scope="col" style="width:14%;text-align:right;padding:10px 14px;color:#9aa3b0;font-weight:600;font-size:12px;border-bottom:1px solid #2a303a;background:#1e232b">Charakter</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row" style="text-align:left;padding:12px 14px;border-bottom:1px solid #232830;font-family:'JetBrains Mono',monospace;font-weight:400;color:#9aa3b0">1</th>
+            <td style="padding:12px 14px;border-bottom:1px solid #232830;font-weight:600">Twin Clean</td>
+            <td style="padding:12px 14px;border-bottom:1px solid #232830;color:#c9ced6">Fender Twin Reverb, V555</td>
+            <td style="padding:12px 14px;border-bottom:1px solid #232830;text-align:right;font-family:'JetBrains Mono',monospace">−2,1 dB</td>
+            <td style="padding:12px 14px;border-bottom:1px solid #232830;text-align:right"><span style="padding:3px 9px;border-radius:999px;background:#17201d;color:#9fe0cb;font-size:12px">clean</span></td>
+          </tr>
+          <tr>
+            <th scope="row" style="text-align:left;padding:12px 14px;border-bottom:1px solid #232830;font-family:'JetBrains Mono',monospace;font-weight:400;color:#9aa3b0">2</th>
+            <td style="padding:12px 14px;border-bottom:1px solid #232830;font-weight:600">ENGL Crunch</td>
+            <td style="padding:12px 14px;border-bottom:1px solid #232830;color:#c9ced6">ENGL Fireball 100, Lead Gain 3</td>
+            <td style="padding:12px 14px;border-bottom:1px solid #232830;text-align:right;font-family:'JetBrains Mono',monospace">−3,7 dB</td>
+            <td style="padding:12px 14px;border-bottom:1px solid #232830;text-align:right"><span style="padding:3px 9px;border-radius:999px;background:#2a2417;color:#f0d9a8;font-size:12px">verzerrt</span></td>
+          </tr>
+          <tr>
+            <th scope="row" style="text-align:left;padding:12px 14px;border-bottom:1px solid #232830;font-family:'JetBrains Mono',monospace;font-weight:400;color:#9aa3b0">3</th>
+            <td style="padding:12px 14px;border-bottom:1px solid #232830;font-weight:600">ENGL Lead</td>
+            <td style="padding:12px 14px;border-bottom:1px solid #232830;color:#c9ced6">ENGL Fireball 100, Lead Gain 8</td>
+            <td style="padding:12px 14px;border-bottom:1px solid #232830;text-align:right;font-family:'JetBrains Mono',monospace">−5,0 dB</td>
+            <td style="padding:12px 14px;border-bottom:1px solid #232830;text-align:right"><span style="padding:3px 9px;border-radius:999px;background:#2a2417;color:#f0d9a8;font-size:12px">verzerrt</span></td>
+          </tr>
+          <tr>
+            <th scope="row" style="text-align:left;padding:12px 14px;border-bottom:1px solid #232830;font-family:'JetBrains Mono',monospace;font-weight:400;color:#9aa3b0">4</th>
+            <td style="padding:12px 14px;border-bottom:1px solid #232830;font-weight:600">Fortin Metal</td>
+            <td style="padding:12px 14px;border-bottom:1px solid #232830;color:#c9ced6">Fortin Cali 50</td>
+            <td style="padding:12px 14px;border-bottom:1px solid #232830;text-align:right;font-family:'JetBrains Mono',monospace">−10,6 dB</td>
+            <td style="padding:12px 14px;border-bottom:1px solid #232830;text-align:right"><span style="padding:3px 9px;border-radius:999px;background:#2d1d1d;color:#ffb1a8;font-size:12px">Hi-Gain</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section aria-labelledby="h-irs" style="background:#171a20;border:1px solid #232830;border-radius:14px;padding:20px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+        <h2 id="h-irs" style="margin:0;font-size:18px;font-weight:700">Cab-Impulsantworten</h2>
+        <span style="font-size:12.5px;color:#9aa3b0">48 kHz · auf 560 Taps gekürzt · Norm auf 1 gesetzt</span>
+      </div>
+      <table class="t">
+        <thead>
+          <tr>
+            <th scope="col" style="width:8%;text-align:left;padding:10px 14px;color:#9aa3b0;font-weight:600;font-size:12px;border-bottom:1px solid #2a303a;background:#1e232b">Slot</th>
+            <th scope="col" style="width:24%;text-align:left;padding:10px 14px;color:#9aa3b0;font-weight:600;font-size:12px;border-bottom:1px solid #2a303a;background:#1e232b">Name</th>
+            <th scope="col" style="width:40%;text-align:left;padding:10px 14px;color:#9aa3b0;font-weight:600;font-size:12px;border-bottom:1px solid #2a303a;background:#1e232b">Quelle</th>
+            <th scope="col" style="width:14%;text-align:right;padding:10px 14px;color:#9aa3b0;font-weight:600;font-size:12px;border-bottom:1px solid #2a303a;background:#1e232b">Taps</th>
+            <th scope="col" style="width:14%;text-align:right;padding:10px 14px;color:#9aa3b0;font-weight:600;font-size:12px;border-bottom:1px solid #2a303a;background:#1e232b">Größe</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row" style="text-align:left;padding:12px 14px;border-bottom:1px solid #232830;font-family:'JetBrains Mono',monospace;font-weight:400;color:#9aa3b0">1</th>
+            <td style="padding:12px 14px;border-bottom:1px solid #232830;font-weight:600">Mesa V30 57+58</td>
+            <td style="padding:12px 14px;border-bottom:1px solid #232830;color:#c9ced6">Mesa Oversized 4x12, V30, SM57 + SM58</td>
+            <td style="padding:12px 14px;border-bottom:1px solid #232830;text-align:right;font-family:'JetBrains Mono',monospace">560</td>
+            <td style="padding:12px 14px;border-bottom:1px solid #232830;text-align:right;font-family:'JetBrains Mono',monospace">2,2 KB</td>
+          </tr>
+          <tr>
+            <th scope="row" style="text-align:left;padding:12px 14px;border-bottom:1px solid #232830;font-family:'JetBrains Mono',monospace;font-weight:400;color:#9aa3b0">2</th>
+            <td style="padding:12px 14px;border-bottom:1px solid #232830;font-weight:600">Mesa SM57 5150</td>
+            <td style="padding:12px 14px;border-bottom:1px solid #232830;color:#c9ced6">Mesa Oversized, SM57, 5150-Endstufe</td>
+            <td style="padding:12px 14px;border-bottom:1px solid #232830;text-align:right;font-family:'JetBrains Mono',monospace">560</td>
+            <td style="padding:12px 14px;border-bottom:1px solid #232830;text-align:right;font-family:'JetBrains Mono',monospace">2,2 KB</td>
+          </tr>
+          <tr>
+            <th scope="row" style="text-align:left;padding:12px 14px;border-bottom:1px solid #232830;font-family:'JetBrains Mono',monospace;font-weight:400;color:#9aa3b0">3</th>
+            <td style="padding:12px 14px;border-bottom:1px solid #232830;font-weight:600">Mesa V30 SM58</td>
+            <td style="padding:12px 14px;border-bottom:1px solid #232830;color:#c9ced6">Mesa Oversized, V30, SM58</td>
+            <td style="padding:12px 14px;border-bottom:1px solid #232830;text-align:right;font-family:'JetBrains Mono',monospace">560</td>
+            <td style="padding:12px 14px;border-bottom:1px solid #232830;text-align:right;font-family:'JetBrains Mono',monospace">2,2 KB</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </div>
+
+  <aside style="flex:0 1 380px;min-width:280px;display:flex;flex-direction:column;gap:20px">
+    <section aria-labelledby="h-add" style="background:#171a20;border:1px solid #232830;border-radius:14px;padding:20px">
+      <h2 id="h-add" style="margin:0 0 12px;font-size:18px;font-weight:700">Hinzufügen</h2>
+      <div style="border:2px dashed #3a4250;border-radius:12px;padding:26px 18px;text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center">
+        <svg width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="#9aa3b0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21V6M9 12l6-6 6 6M5 24h20"/></svg>
+        <span style="line-height:1.5">NAM-Modell (<span style="font-family:'JetBrains Mono',monospace">.nam</span>, A2) oder Cab-IR (<span style="font-family:'JetBrains Mono',monospace">.wav</span>, 48 kHz, mono) hierher ziehen</span>
+        <button style="margin-top:4px;padding:9px 16px;border-radius:9px;border:1px solid #3a4250;background:#1e232b;color:#e9e7e2;font-weight:500;font-size:13.5px">Dateien wählen</button>
+      </div>
+      <p style="margin:12px 0 0;font-size:12.5px;line-height:1.5;color:#9aa3b0">Ältere NAM-Modelle (WaveNet, LSTM) rechnet der Prozessor nicht. Der Editor prüft das vor dem Hinzufügen.</p>
+    </section>
+
+    <section aria-labelledby="h-up" style="background:#171a20;border:1px solid #232830;border-radius:14px;padding:20px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px;gap:8px;flex-wrap:wrap">
+        <h2 id="h-up" style="margin:0;font-size:18px;font-weight:700">Auf Gerät laden</h2>
+        <span style="font-size:12px;color:#9aa3b0">Beispielzustand</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:8px"><span>Profilspeicher 37 von 512 KB</span><span style="color:#9aa3b0">7 %</span></div>
+      <div style="height:8px;border-radius:4px;background:#232830;overflow:hidden;margin-bottom:18px"><div style="width:7%;height:100%;background:#46c2a0"></div></div>
+      <ol style="list-style:none;margin:0 0 18px;padding:0;display:flex;flex-direction:column;gap:10px">
+        <sc-for list="{{steps}}" as="s" hint-placeholder-count="5">
+          <li style="display:flex;align-items:center;gap:12px">
+            <span style="width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;background:{{s.bg}};color:{{s.fg}}">{{s.mark}}</span>
+            <span style="flex:1;color:{{s.text}}">{{s.label}}</span>
+            <span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#9aa3b0">{{s.meta}}</span>
+          </li>
+        </sc-for>
+      </ol>
+      <div style="height:8px;border-radius:4px;background:#232830;overflow:hidden;margin-bottom:16px"><div style="width:62%;height:100%;background:#f0a93b"></div></div>
+      <button style="width:100%;padding:12px 16px;border-radius:10px;border:0;background:#f0a93b;color:#1a1408;font-weight:700;font-size:15px">Auf Gerät laden</button>
+      <p style="margin:12px 0 0;font-size:12.5px;line-height:1.5;color:#9aa3b0">Während des Löschens und Schreibens setzt der Ton kurz aus. Die Firmware selbst wird dabei nie angefasst.</p>
+    </section>
+  </aside>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const mk = (label, meta, state) => ({
+      label, meta,
+      mark: state === 'done' ? '✓' : state === 'now' ? '•' : '',
+      bg: state === 'done' ? '#17201d' : state === 'now' ? '#f0a93b' : '#232830',
+      fg: state === 'done' ? '#9fe0cb' : '#1a1408',
+      text: state === 'wait' ? '#9aa3b0' : '#e9e7e2'
+    });
+    return {
+      steps: [
+        mk('Verbinden und Flash prüfen', 'ok', 'done'),
+        mk('Bereich löschen', '10 Sektoren', 'done'),
+        mk('Schreiben', '62 %', 'now'),
+        mk('Prüfsumme (CRC32)', 'wartet', 'wait'),
+        mk('Aktivieren', 'wartet', 'wait')
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenGE150 Editor</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>OpenGE150 <span>Editor</span></h1>
+  <div id="conn"><span id="connState" class="chip off">Not connected</span><button id="btnConnect" class="primary">Connect device</button></div>
+</header>
+<div id="notice" hidden></div>
+
+<main>
+<section id="play" class="card">
+  <h2>Play</h2>
+  <div class="meters">
+    <div class="meter"><label>Input</label><div class="bar"><i id="mIn"></i></div><b id="tIn">–</b></div>
+    <div class="meter"><label>Output</label><div class="bar"><i id="mOut"></i></div><b id="tOut">–</b><span id="clip" class="led">CLIP</span></div>
+  </div>
+
+  <div class="block">
+    <div class="head"><h3>Amp (NAM)</h3><label class="sw"><input type="checkbox" id="ampOn"><span></span></label><h3 class="eqh">EQ</h3><label class="sw"><input type="checkbox" id="eqOn"><span></span></label></div>
+    <label class="row">Model <select id="model"></select></label>
+    <div id="ampParams" class="sliders"></div>
+  </div>
+
+  <div class="block">
+    <div class="head"><h3>Noise Gate</h3><span id="gateLed" class="led">open</span><label class="sw"><input type="checkbox" id="gateOn"><span></span></label></div>
+    <div id="gateParams" class="sliders"></div>
+  </div>
+
+  <div class="block">
+    <div class="head"><h3>Cab simulation</h3><label class="sw"><input type="checkbox" id="cabOn"><span></span></label></div>
+    <label class="row">Impulse response <select id="ir"></select></label>
+  </div>
+
+  <div class="block">
+    <div class="head"><h3>Pedal</h3><label class="sw"><input type="checkbox" id="pedalOn"><span></span></label></div>
+    <p class="hint">Volume pedal. Press it fully once so the range calibrates itself. <button id="pedalReset">Reset calibration</button> <b id="pedalVal"></b></p>
+  </div>
+</section>
+
+<section id="presets" class="card">
+  <h2>Presets <small id="presetInfo"></small></h2>
+  <p class="hint">32 slots, selected on the device with the foot switches (left = down, right = up). Changes made on the device are stored with SAVE or here.</p>
+  <div class="actions">
+    <button id="presetCommit" class="primary" disabled>Store presets in device</button>
+    <button id="presetExport">Save to file</button>
+    <button id="presetImport">Load from file</button>
+    <input type="file" id="filePresets" accept=".json,application/json" hidden>
+  </div>
+  <ol id="presetList" class="plist"></ol>
+</section>
+
+<section id="fw" class="card">
+  <h2>RT firmware <small id="fwInfo"></small></h2>
+  <p class="hint">Install new firmware for the DSP chip (i.MX RT1052) over USB. The image is first loaded into a staging area and checked by the device (CRC, boot header, vectors), and only then installed. Audio drops out for about a second, then the DSP restarts. Do not switch the device off meanwhile.</p>
+  <div class="actions">
+    <button id="fwPick">Choose image and install …</button>
+    <input type="file" id="fileFw" accept=".bin,application/octet-stream" hidden>
+    <progress id="fwProg" value="0" max="1" hidden></progress><span id="fwText"></span>
+  </div>
+</section>
+
+<section id="fwGd" class="card">
+  <h2>UI firmware (GD32) over USB <small id="fwGdInfo"></small></h2>
+  <p class="hint">Install new firmware for the display chip without update mode. The image is first stored in a staging area in the GD32 flash and verified (CRC, vector table). Only then a small routine in RAM copies it into place and the device restarts (a few seconds). The bootloader is never touched, so update mode (below) always remains as a rescue. Do not switch the device off meanwhile.</p>
+  <div class="actions">
+    <button id="fwGdPick">Choose GD32 image and install …</button>
+    <input type="file" id="fileFwGd" accept=".bin,application/octet-stream" hidden>
+    <progress id="fwGdProg" value="0" max="1" hidden></progress><span id="fwGdText"></span>
+  </div>
+</section>
+
+<section id="upd" class="card">
+  <h2>Firmware update mode <small id="updInfo"></small></h2>
+  <p class="hint">For the UI chip (GD32) and for going back to the original Mooer firmware. Put the device into update mode first: switch it off, hold <b>both foot switches</b>, switch it on while holding them. Then connect here (Chrome or Edge, USB cable on the USB-B port). The bootloader itself is never touched, so the device can always be put back into update mode.</p>
+  <div class="actions">
+    <button id="updConnect" class="primary">Connect update mode</button>
+    <span id="updState" class="chip off">Not connected</span>
+  </div>
+  <div class="actions">
+    <button id="updGd" disabled>Flash GD32 firmware (.bin) …</button>
+    <input type="file" id="fileUpdGd" accept=".bin,application/octet-stream" hidden>
+  </div>
+  <h3>Back to the original</h3>
+  <p class="hint">Bring your own copy of the original Mooer firmware package (<code>MOOER_GE150.mr</code>, part of Mooer's official updater). It is not included here. The file is only read in your browser.</p>
+  <div class="actions">
+    <label><input type="checkbox" id="updRt"> Also restore the DSP part (RT1052). This removes OpenGE150's DSP firmware and the model pack; without it only the UI firmware is restored.</label>
+  </div>
+  <div class="actions">
+    <button id="updMr" disabled>Restore original firmware (.mr) …</button>
+    <input type="file" id="fileUpdMr" hidden>
+    <progress id="updProg" value="0" max="1" hidden></progress><span id="updText"></span>
+  </div>
+</section>
+
+<section id="lib" class="card">
+  <h2>Library</h2>
+  <p class="hint">The device ships without models. Build your pack here and upload it to the device. The list is stored in this browser.</p>
+  <div class="actions">
+    <button id="addNam">Add model (.nam)</button>
+    <button id="addIr">Add IR (.wav)</button>
+    <button id="addT3k">From TONE3000 …</button>
+    <button id="addDemo">Load demo</button>
+  </div>
+  <input type="file" id="fileNam" accept=".nam,application/json" multiple hidden>
+  <input type="file" id="fileIr" accept=".wav,audio/wav" multiple hidden>
+  <h3>Models <small id="cntModels"></small></h3>
+  <ul id="listModels" class="list"></ul>
+  <h3>Cab-IRs <small id="cntIrs"></small></h3>
+  <ul id="listIrs" class="list"></ul>
+  <div class="upload">
+    <button id="btnUpload" class="primary" disabled>Upload to device</button>
+    <progress id="prog" value="0" max="1" hidden></progress><span id="progText"></span>
+    <p id="packInfo" class="hint"></p>
+  </div>
+  <details><summary>TONE3000 access</summary>
+    <p class="hint">Enter the <b>publishable key</b> (client ID) of your TONE3000 app here. The redirect URL you register with TONE3000 is the address of this page: <code id="redir"></code></p>
+    <input id="t3kId" placeholder="Publishable Key">
+  </details>
+</section>
+</main>
+
+<footer>OpenGE150 · MIT license · NAM models belong to their authors; demo: NeuralAmpModelerCore (MIT)</footer>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

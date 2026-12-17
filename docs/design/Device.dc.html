@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>OpenGE150 Gerätedisplay</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0f1115}
+a{color:#9aa3b0;text-decoration:none}a:hover{color:#e9e7e2}
+a:focus-visible{outline:2px solid #f0a93b;outline-offset:2px}
+.lcd{font-family:'JetBrains Mono',monospace;font-size:13.33px;line-height:16px;color:#e8e8e8;white-space:pre}
+</style>
+</helmet>
+<div style="width:1200px;height:640px;box-sizing:border-box;background:#0f1115;color:#e9e7e2;font-family:Inter,system-ui,sans-serif;font-size:14px;padding:28px 32px;display:flex;gap:40px">
+
+<section aria-label="Display-Vorschau" style="flex:0 0 auto;display:flex;flex-direction:column;gap:14px">
+  <div style="display:flex;align-items:center;gap:20px">
+    <a href="Main.dc.html">← Editor</a>
+    <span style="color:#9aa3b0;font-size:13px">Gerätedisplay, 320 × 240 Pixel, hier doppelt vergrößert</span>
+  </div>
+  <div style="padding:18px;border-radius:18px;background:#1a1d23;border:1px solid #2a303a;width:640px;box-sizing:content-box">
+    <div style="width:640px;height:480px;overflow:hidden;background:#000;border-radius:4px">
+      <div class="lcd" style="width:320px;height:240px;transform:scale(2);transform-origin:0 0;position:relative">
+
+        <div style="position:absolute;left:0;top:0;width:320px;height:16px;background:#f0a93b;color:#1a1408;font-weight:500">OpenGE150</div>
+        <div style="position:absolute;left:200px;top:0;color:#1a1408;font-weight:500">01 CLEAN  S1</div>
+
+        <div style="position:absolute;left:8px;top:24px;display:flex;gap:3px">
+          <sc-for list="{{chain}}" as="c" hint-placeholder-count="6">
+            <div style="width:41px;height:30px;box-sizing:border-box;border:1px solid {{c.border}};background:{{c.bg}};color:{{c.color}};text-align:center;line-height:28px;font-size:10px;border-bottom:{{c.under}}">{{c.label}}</div>
+          </sc-for>
+        </div>
+
+        <div style="position:absolute;left:8px;top:70px;color:#f0a93b;font-size:20px;line-height:24px">Twin Clean</div>
+        <div style="position:absolute;left:8px;top:96px;color:#5fa8e8">Cab: Mesa V30 57+58</div>
+        <div style="position:absolute;left:204px;top:72px;display:flex;gap:4px">
+          <sc-for list="{{scn}}" as="q" hint-placeholder-count="4">
+            <div style="width:24px;height:24px;box-sizing:border-box;border:1px solid {{q.border}};background:{{q.bg}};color:{{q.color}};text-align:center;line-height:22px">{{q.n}}</div>
+          </sc-for>
+        </div>
+        <div style="position:absolute;left:204px;top:100px;color:#9aa3b0;font-size:11px">Szene Clean</div>
+
+        <div style="position:absolute;left:8px;top:132px;display:flex;gap:0">
+          <sc-for list="{{pars}}" as="p" hint-placeholder-count="6">
+            <div style="width:50px;display:flex;flex-direction:column;align-items:center;color:{{p.color}}">
+              <div style="position:relative;width:40px;height:40px">
+                <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" style="display:block">
+                  <path d="{{p.track}}" fill="none" stroke="#2a2a2a" stroke-width="4"/>
+                  <path d="{{p.arc}}" fill="none" stroke="{{p.bar}}" stroke-width="4"/>
+                </svg>
+                <span style="position:absolute;left:0;top:0;width:40px;height:40px;display:flex;align-items:center;justify-content:center;font-size:11px">{{p.val}}</span>
+              </div>
+              <span style="font-size:11px;line-height:16px">{{p.name}}</span>
+            </div>
+          </sc-for>
+        </div>
+
+        <div style="position:absolute;left:0;top:224px;width:320px;height:16px;background:#1c1c1c;color:#9aa3b0">
+          <span style="position:absolute;left:8px;color:#46c2a0">RT OK</span>
+          <span style="position:absolute;left:72px;color:#46c2a0">USB</span>
+          <span style="position:absolute;left:112px">CPU 61%</span>
+          <span style="position:absolute;left:200px">MASTER 080</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="h-keys" style="flex:1 1 0;min-width:0">
+  <h1 id="h-keys" style="margin:0 0 6px;font-size:22px;font-weight:700">Bedienung am Gerät</h1>
+  <p style="margin:0 0 18px;color:#9aa3b0;line-height:1.5">Vorschlag für die Belegung. Pro Szene wechseln Drive, Amp, Cab und Reverb sowie Chorus und Delay ein oder aus. Gate und die Chorus-/Delay-Werte gehören zum Preset.</p>
+  <div style="display:flex;flex-direction:column;gap:10px">
+    <sc-for list="{{keys}}" as="k" hint-placeholder-count="7">
+      <div style="display:flex;gap:14px;align-items:baseline;padding:10px 14px;border-radius:10px;background:#171a20;border:1px solid #232830">
+        <span style="flex:0 0 150px;font-weight:600">{{k.what}}</span>
+        <span style="color:#c9ced6;line-height:1.4">{{k.does}}</span>
+      </div>
+    </sc-for>
+  </div>
+  <p style="margin:16px 0 0;color:#9aa3b0;font-size:13px;line-height:1.5">Orange = ausgewählter Block und aktive Szene, Blau = Cab, Grün = verbunden. Die Schrift ist die 8×16-Pixel-Schrift, die die Firmware schon verwendet.</p>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":640}}'>
+function arcPath(cx, cy, r, f) {
+  const pt = (deg) => { const a = deg * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; };
+  if (f <= 0.002) return '';
+  const s = pt(135), e = pt(135 + 270 * f);
+  return 'M' + s[0].toFixed(1) + ' ' + s[1].toFixed(1) + ' A' + r + ' ' + r + ' 0 ' + (270 * f > 180 ? 1 : 0) + ' 1 ' + e[0].toFixed(1) + ' ' + e[1].toFixed(1);
+}
+class Component extends DCLogic {
+  renderVals() {
+    const mk = (label, on, sel) => ({
+      label, border: sel ? '#f0a93b' : on ? '#3a6f5f' : '#3a3a3a', bg: on ? '#10261f' : '#0a0a0a',
+      color: on ? '#9fe0cb' : '#8a93a0', under: sel ? '3px solid #f0a93b' : '1px solid ' + (on ? '#3a6f5f' : '#3a3a3a')
+    });
+    const par = (name, v, hot) => ({ name, val: String(v), track: arcPath(20, 20, 17, 1), arc: arcPath(20, 20, 17, v / 100), bar: hot ? '#f0a93b' : '#8d96a3', color: hot ? '#ffffff' : '#c8c8c8' });
+    return {
+      chain: [mk('GATE', false, false), mk('DRV', false, false), mk('AMP', true, true), mk('CAB', true, false), mk('CHO', true, false), mk('DLY', true, false), mk('REV', true, false)],
+      scn: [1, 2, 3, 4].map((n) => ({ n, border: n === 1 ? '#f0a93b' : '#3a3a3a', bg: n === 1 ? '#f0a93b' : '#0a0a0a', color: n === 1 ? '#1a1408' : '#8a93a0' })),
+      pars: [par('GAIN', 50, true), par('BASS', 50, false), par('MID', 50, false), par('TREB', 50, false), par('PRES', 50, false), par('MAST', 80, false)],
+      keys: [
+        { what: 'Oberer Encoder', does: 'Preset wählen.' },
+        { what: 'Unterer Encoder', does: 'Wert des gewählten Parameters ändern.' },
+        { what: 'Unterer Taster', does: 'Nächster Parameter im gewählten Block.' },
+        { what: 'Oberer Taster', does: 'Block in dieser Szene ein- oder ausschalten.' },
+        { what: 'Fußtaster', does: 'Links und rechts: Szene zurück und vor. Beide zusammen: Tuner.' },
+        { what: 'LEDs und Block', does: 'DS = Drive, AMP, CAB, NS = Gate, MOD = Chorus, DLY, REV. Die Taster unter den LEDs wählen den Block.' },
+        { what: 'SAVE / TAP', does: 'SAVE speichert die Szene, TAP gibt das Delay-Tempo vor.' },
+        { what: 'EXP / SYSTEM', does: 'EXP legt die Pedalfunktion fest, SYSTEM öffnet die Einstellungen.' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

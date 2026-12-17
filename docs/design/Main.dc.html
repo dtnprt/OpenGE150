@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>OpenGE150 Editor</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0f1115}
+a{color:#9aa3b0;text-decoration:none}a:hover{color:#e9e7e2}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid #f0a93b;outline-offset:2px}
+.knob:focus-within svg{outline:2px solid #f0a93b;outline-offset:3px}
+</style>
+</helmet>
+<div style="min-height:940px;background:#0f1115;color:#e9e7e2;font-family:Inter,system-ui,sans-serif;font-size:14px;display:flex;flex-direction:column">
+
+<header style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:16px 24px;border-bottom:1px solid #232830;background:#12151a">
+  <div style="display:flex;align-items:center;gap:32px;flex-wrap:wrap">
+    <div style="display:flex;align-items:center;gap:10px">
+      <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="#f0a93b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 14h4l3-8 4 16 4-12 2 4h7"/></svg>
+      <span style="font-size:18px;font-weight:700;letter-spacing:.2px">OpenGE150</span>
+    </div>
+    <nav style="display:flex;gap:6px;flex-wrap:wrap">
+      <a href="Main.dc.html" aria-current="page" style="padding:8px 14px;border-radius:8px;background:#232830;color:#e9e7e2;font-weight:600">Editor</a>
+      <a href="Library.dc.html" style="padding:8px 14px;border-radius:8px">Bibliothek</a>
+      <a href="Device.dc.html" style="padding:8px 14px;border-radius:8px">Gerätedisplay</a>
+    </nav>
+  </div>
+  <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+    <div style="display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:999px;background:#17201d;border:1px solid #27483e">
+      <span style="width:9px;height:9px;border-radius:50%;background:#46c2a0"></span>
+      <span style="color:#9fe0cb;font-weight:500">Verbunden</span>
+      <span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#9aa3b0">OpenGE150 MIDI · GD32 v3.1</span>
+    </div>
+  </div>
+</header>
+
+<main style="display:flex;flex-wrap:wrap;gap:20px;padding:24px;align-items:flex-start;flex:1">
+
+  <!-- Presets -->
+  <section aria-labelledby="h-presets" style="flex:0 1 250px;min-width:230px;background:#171a20;border:1px solid #232830;border-radius:14px;padding:18px;box-sizing:border-box">
+    <h2 id="h-presets" style="margin:0 0 4px;font-size:13px;letter-spacing:.8px;text-transform:uppercase;color:#9aa3b0;font-weight:600">Presets</h2>
+    <p style="margin:0 0 14px;color:#9aa3b0;font-size:13px">Ein Preset hat vier Szenen. Eine Szene speichert Drive, Amp, Cab, Reverb sowie Chorus und Delay ein oder aus.</p>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <sc-for list="{{presets}}" as="pr" hint-placeholder-count="4">
+        <button onClick="{{ pr.pick }}" style="text-align:left;display:flex;flex-direction:column;gap:3px;padding:12px 14px;border-radius:10px;border:1px solid {{pr.border}};background:{{pr.bg}};color:#e9e7e2">
+          <span style="display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:15px">
+            <span>{{pr.name}}</span>
+            <span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:{{pr.numColor}}">{{pr.num}}</span>
+          </span>
+          <span style="font-size:12.5px;color:#9aa3b0">{{pr.sub}}</span>
+        </button>
+      </sc-for>
+    </div>
+    <p style="margin:14px 0 0;font-size:12.5px;color:#9aa3b0">Am Gerät wählbar über den oberen Encoder, die Szenen über die Fußtaster.</p>
+  </section>
+
+  <!-- Kette + Parameter -->
+  <div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:20px">
+
+    <section aria-labelledby="h-chain" style="background:#171a20;border:1px solid #232830;border-radius:14px;padding:18px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:12px">
+        <h2 id="h-chain" style="margin:0;font-size:13px;letter-spacing:.8px;text-transform:uppercase;color:#9aa3b0;font-weight:600">Szenen</h2>
+        <span style="font-size:12.5px;color:#9aa3b0">Gate gilt für alle Szenen; bei Chorus und Delay nur die Werte</span>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px">
+        <sc-for list="{{scenes}}" as="sc" hint-placeholder-count="4">
+          <button onClick="{{ sc.pick }}" aria-pressed="{{sc.pressed}}" style="min-width:116px;text-align:left;display:flex;flex-direction:column;gap:2px;padding:9px 14px;border-radius:10px;border:1px solid {{sc.border}};background:{{sc.bg}};color:#e9e7e2">
+            <span style="font-family:'JetBrains Mono',monospace;font-size:11.5px;color:{{sc.numColor}}">{{sc.num}}</span>
+            <span style="font-weight:600;font-size:14px">{{sc.name}}</span>
+            <span style="font-size:12px;color:#9aa3b0">{{sc.sub}}</span>
+          </button>
+        </sc-for>
+        <button onClick="{{ copyNext }}" style="align-self:stretch;padding:9px 14px;border-radius:10px;border:1px dashed #3a4250;background:transparent;color:#c9ced6;font-size:13px">Auf nächste Szene kopieren</button>
+      </div>
+      <p style="margin:-8px 0 16px;font-size:12.5px;color:{{hint.color}};min-height:18px">{{hint.text}}</p>
+      <div style="display:flex;flex-wrap:wrap;align-items:stretch;gap:6px">
+        <sc-for list="{{blocks}}" as="b" hint-placeholder-count="7">
+          <div style="display:flex;align-items:stretch;gap:6px">
+            <div style="width:84px;display:flex;flex-direction:column;border-radius:12px;border:1px solid {{b.border}};background:{{b.bg}};overflow:hidden">
+              <button onClick="{{ b.select }}" aria-pressed="{{b.pressed}}" style="border:0;background:transparent;color:inherit;font:inherit;text-align:left;box-sizing:border-box;padding:12px 10px 6px;display:flex;flex-direction:column;gap:4px;flex:1">
+                <span style="font-weight:600;font-size:15px;color:{{b.nameColor}}">{{b.name}}</span>
+                <span style="font-size:12px;line-height:1.3;color:#9aa3b0;min-height:32px">{{b.sub}}</span>
+                <span style="font-size:10.5px;letter-spacing:.3px;color:{{b.scopeColor}}">{{b.scope}}</span>
+              </button>
+              <button onClick="{{ b.toggle }}" aria-pressed="{{b.onPressed}}" style="border:0;border-top:1px solid #2a303a;background:transparent;padding:9px 10px;display:flex;align-items:center;gap:8px;color:{{b.onColor}};font-size:12.5px;font-weight:500;text-align:left">
+                <span style="width:8px;height:8px;border-radius:50%;background:{{b.dot}}"></span>{{b.onText}}
+              </button>
+            </div>
+            <sc-if value="{{ b.arrow }}" hint-placeholder-val="{{ true }}">
+              <svg width="14" height="20" viewBox="0 0 18 20" fill="none" stroke="#4a5260" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="align-self:center"><path d="M2 10h13M10 4l6 6-6 6"/></svg>
+            </sc-if>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-params" style="background:#171a20;border:1px solid #232830;border-radius:14px;padding:22px">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:18px">
+        <div>
+          <h2 id="h-params" style="margin:0;font-size:22px;font-weight:700">{{sel.name}}</h2>
+          <p style="margin:6px 0 0;color:#9aa3b0;max-width:520px">{{sel.desc}}</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><span style="font-size:12px;color:{{sel.scopeColor}};padding:6px 10px;border-radius:8px;background:#1e232b">{{sel.scopeText}}</span><span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:{{sel.stateColor}};padding:6px 10px;border-radius:8px;background:#1e232b">{{sel.stateText}}</span></div>
+      </div>
+
+      <sc-if value="{{ sel.hasChoices }}" hint-placeholder-val="{{ true }}">
+        <div style="margin-bottom:22px">
+          <div style="font-size:12px;letter-spacing:.6px;text-transform:uppercase;color:#9aa3b0;font-weight:600;margin-bottom:8px">{{sel.choiceTitle}}</div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px">
+            <sc-for list="{{choices}}" as="c" hint-placeholder-count="4">
+              <button onClick="{{ c.pick }}" aria-pressed="{{c.pressed}}" style="padding:10px 14px;border-radius:10px;border:1px solid {{c.border}};background:{{c.bg}};color:{{c.color}};font-size:13.5px;font-weight:{{c.weight}}">
+                {{c.label}}<span style="margin-left:10px;font-family:'JetBrains Mono',monospace;font-size:11.5px;color:#9aa3b0">{{c.meta}}</span>
+              </button>
+            </sc-for>
+          </div>
+        </div>
+      </sc-if>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:22px 12px;max-width:780px">
+        <sc-for list="{{params}}" as="p" hint-placeholder-count="6">
+          <div style="display:flex;flex-direction:column;align-items:center;gap:8px">
+            <div class="knob" style="position:relative;width:88px;height:88px">
+              <svg width="88" height="88" viewBox="0 0 88 88" aria-hidden="true" style="display:block;border-radius:50%">
+                <circle cx="44" cy="44" r="26" fill="#1e232b"/>
+                <path d="{{p.track}}" fill="none" stroke="#2a303a" stroke-width="6" stroke-linecap="round"/>
+                <path d="{{p.arc}}" fill="none" stroke="#f0a93b" stroke-width="6" stroke-linecap="round"/>
+                <circle cx="{{p.dx}}" cy="{{p.dy}}" r="4.5" fill="#fff"/>
+              </svg>
+              <span style="position:absolute;left:0;top:0;width:88px;height:88px;display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;font-size:12px;color:#f0d9a8;pointer-events:none">{{p.text}}</span>
+              <input type="range" aria-label="{{p.label}}" min="{{p.min}}" max="{{p.max}}" step="{{p.step}}" value="{{p.value}}" onInput="{{ p.set }}" style="position:absolute;left:0;top:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer">
+            </div>
+            <span style="font-weight:500">{{p.label}}</span>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+  </div>
+
+  <!-- CPU + Speicher -->
+  <aside style="flex:0 1 290px;min-width:250px;display:flex;flex-direction:column;gap:20px">
+    <section aria-labelledby="h-cpu" style="background:#171a20;border:1px solid #232830;border-radius:14px;padding:18px">
+      <h2 id="h-cpu" style="margin:0 0 12px;font-size:13px;letter-spacing:.8px;text-transform:uppercase;color:#9aa3b0;font-weight:600">Rechenzeit (RT1052)</h2>
+      <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:12px">
+        <span style="font-size:44px;font-weight:700;line-height:1;color:{{cpu.color}}">{{cpu.total}}</span>
+        <span style="color:#9aa3b0">% von 100</span>
+      </div>
+      <div style="display:flex;height:16px;border-radius:8px;overflow:hidden;background:#232830;gap:2px" role="img" aria-label="Rechenzeit-Verteilung">
+        <sc-for list="{{segs}}" as="s" hint-placeholder-count="5">
+          <div style="width:{{s.w}}%;background:{{s.color}}"></div>
+        </sc-for>
+      </div>
+      <div style="margin-top:14px;display:flex;flex-direction:column;gap:7px">
+        <sc-for list="{{segs}}" as="s" hint-placeholder-count="5">
+          <div style="display:flex;align-items:center;gap:10px;font-size:13px">
+            <span style="width:10px;height:10px;border-radius:3px;background:{{s.color}}"></span>
+            <span style="flex:1">{{s.label}}</span>
+            <span style="font-size:11.5px;color:#9aa3b0">{{s.kind}}</span>
+            <span style="font-family:'JetBrains Mono',monospace;width:38px;text-align:right">{{s.val}}</span>
+          </div>
+        </sc-for>
+      </div>
+      <p style="margin:14px 0 0;font-size:12.5px;line-height:1.5;color:{{cpu.noteColor}}">{{cpu.note}}</p>
+    </section>
+
+    <section aria-labelledby="h-mem" style="background:#171a20;border:1px solid #232830;border-radius:14px;padding:18px">
+      <h2 id="h-mem" style="margin:0 0 12px;font-size:13px;letter-spacing:.8px;text-transform:uppercase;color:#9aa3b0;font-weight:600">Profilspeicher</h2>
+      <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:8px"><span>37 von 512 KB</span><span style="color:#9aa3b0">4 Modelle · 3 IRs</span></div>
+      <div style="height:8px;border-radius:4px;background:#232830;overflow:hidden"><div style="width:7%;height:100%;background:#46c2a0"></div></div>
+      <a href="Library.dc.html" style="display:inline-block;margin-top:14px;color:#f0a93b;font-weight:600">Bibliothek öffnen →</a>
+    </section>
+  </aside>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":940}}'>
+const MODELS = [
+  { n: 'Twin Clean', meta: '−2 dB' }, { n: 'ENGL Crunch', meta: '−4 dB' },
+  { n: 'ENGL Lead', meta: '−5 dB' }, { n: 'Fortin Metal', meta: '−11 dB' }
+];
+const IRS = [
+  { n: 'Mesa V30 57+58', meta: '560 Taps' }, { n: 'Mesa SM57 5150', meta: '560 Taps' }, { n: 'Mesa V30 SM58', meta: '560 Taps' }
+];
+const BLOCKS = [
+  { id: 'gate', name: 'Gate', scene: false, cpu: 1, color: '#8d96a3', est: true, desc: 'Schneidet das Rauschen zwischen den Noten ab. Wichtig bei High-Gain-Modellen.' },
+  { id: 'drive', name: 'Drive', scene: true, cpu: 2, color: '#c58cf0', est: true, desc: 'Vorverzerrer und Booster vor dem Amp. Ideal, um in einer Szene den Solo-Schub zu schalten.' },
+  { id: 'amp', name: 'Amp', scene: true, cpu: 39, color: '#f0a93b', est: false, desc: 'Neural Amp Modeler (A2-Lite) mit Klangregelung. Es läuft immer genau ein Modell.' },
+  { id: 'cab', name: 'Cab', scene: true, cpu: 22, color: '#5fa8e8', est: false, desc: 'Lautsprecher- und Mikrofon-Impulsantwort. Ohne Cab klingt ein Amp-Modell dünn und rau.' },
+  { id: 'chorus', name: 'Chorus', scene: 'onoff', cpu: 6, color: '#46c2a0', est: true, desc: 'Weicher Stereo-Chorus für Clean-Sounds.' },
+  { id: 'delay', name: 'Delay', scene: 'onoff', cpu: 4, color: '#e8d36a', est: true, desc: 'Digitales Delay mit gedämpften Wiederholungen.' },
+  { id: 'reverb', name: 'Reverb', scene: true, cpu: 14, color: '#e86f8a', est: true, desc: 'Ein guter Hall statt vieler mittelmäßiger. Pro Szene umschaltbar, etwa trocken für Riffs und groß für Solos.' }
+];
+const PARAMS = {
+  gate: [['thr', 'Schwelle', -80, -20, 1, ' dB'], ['dec', 'Abfall', 10, 400, 5, ' ms']],
+  drive: [['gain', 'Gain', 0, 100, 1, ''], ['tone', 'Ton', 0, 100, 1, ''], ['lvl', 'Pegel', 0, 100, 1, '']],
+  amp: [['gain', 'Gain', 0, 100, 1, ''], ['bass', 'Bass', 0, 100, 1, ''], ['mid', 'Mitten', 0, 100, 1, ''],
+        ['treb', 'Höhen', 0, 100, 1, ''], ['pres', 'Presence', 0, 100, 1, ''], ['mast', 'Master', 0, 100, 1, '']],
+  cab: [['lo', 'Low Cut', 20, 300, 5, ' Hz'], ['hi', 'High Cut', 4000, 16000, 100, ' Hz'], ['lvl', 'Pegel', -12, 12, 0.5, ' dB']],
+  chorus: [['rate', 'Rate', 0.1, 5, 0.1, ' Hz'], ['depth', 'Tiefe', 0, 100, 1, ' %'], ['mix', 'Mix', 0, 100, 1, ' %']],
+  delay: [['time', 'Zeit', 40, 1000, 5, ' ms'], ['fb', 'Feedback', 0, 90, 1, ' %'], ['tone', 'Ton', 0, 100, 1, ''], ['mix', 'Mix', 0, 100, 1, ' %']],
+  reverb: [['decay', 'Nachhall', 0.2, 8, 0.1, ' s'], ['damp', 'Dämpfung', 0, 100, 1, ' %'], ['pre', 'Pre-Delay', 0, 100, 1, ' ms'], ['mix', 'Mix', 0, 100, 1, ' %']]
+};
+/* Szenen-Bausteine: Drive, Amp, Cab, Reverb pro Szene; Gate, Chorus, Delay pro Preset */
+const D = (on, gain = 35, tone = 50, lvl = 50) => ({ on, vals: { gain, tone, lvl } });
+const A = (model, gain = 50, bass = 50, mid = 50, treb = 50, pres = 50, mast = 80) => ({ on: true, model, vals: { gain, bass, mid, treb, pres, mast } });
+const C = (ir, lo = 80, hi = 9000, lvl = 0) => ({ on: true, ir, vals: { lo, hi, lvl } });
+const R = (on, decay = 2.2, damp = 45, pre = 15, mix = 25) => ({ on, vals: { decay, damp, pre, mix } });
+const SC = (name, drive, amp, cab, reverb) => ({ name, drive, amp, cab, reverb });
+const G = (gate, chorus, delay) => ({
+  gate: { on: gate, vals: { thr: -52, dec: 80 } },
+  chorus: { on: chorus, vals: { rate: 0.8, depth: 35, mix: 30 } },
+  delay: { on: delay, vals: { time: 380, fb: 30, tone: 40, mix: 22 } }
+});
+const PRESETS = [
+  { name: 'Clean', g: G(false, true, true), scenes: [
+    SC('Clean', D(false), A(0), C(0), R(true)),
+    SC('Funkig', D(false), A(0, 40, 45, 60, 55, 50), C(0), R(false)),
+    SC('Boost', D(true, 20, 55, 65), A(0, 62), C(0), R(true, 2.6, 45, 15, 30)),
+    SC('Lead', D(true, 45, 60, 60), A(0, 70, 50, 60, 55, 55), C(0), R(true, 3.4, 40, 20, 38))] },
+  { name: 'Crunch', g: G(false, false, true), scenes: [
+    SC('Rhythmus', D(false), A(1, 45), C(1), R(true, 1.6, 50, 10, 16)),
+    SC('Riff', D(true, 25, 50, 55), A(1, 58), C(1), R(false)),
+    SC('Lead', D(true, 40, 60, 60), A(2, 55), C(1), R(true, 2.8, 45, 20, 30)),
+    SC('Clean', D(false), A(0, 40), C(0), R(true))] },
+  { name: 'Lead', g: G(true, false, true), scenes: [
+    SC('Solo', D(true, 30, 60, 60), A(2, 60), C(1), R(true, 3.0, 40, 20, 34)),
+    SC('Rhythmus', D(false), A(1, 55), C(1), R(false)),
+    SC('Breit', D(false), A(2, 50), C(2), R(true, 4.5, 35, 30, 40)),
+    SC('Clean', D(false), A(0, 40), C(0), R(true))] },
+  { name: 'Metal', g: G(true, false, false), scenes: [
+    SC('Riff', D(false), A(3, 55), C(2), R(false)),
+    SC('Tight', D(true, 10, 55, 60), A(3, 48, 45, 40, 55, 50), C(2), R(false)),
+    SC('Solo', D(true, 35, 60, 65), A(3, 62), C(2), R(true, 2.4, 50, 15, 22)),
+    SC('Clean', D(false), A(0, 35), C(0), R(true, 1.8, 50, 10, 18))] }
+];
+const clone = (x) => JSON.parse(JSON.stringify(x));
+PRESETS.forEach((p) => p.scenes.forEach((x, i) => {
+  x.chorus = { on: p.g.chorus.on }; x.delay = { on: p.g.delay.on };
+  if (p.name === 'Clean' && i === 3) x.delay.on = true;
+  if (p.name === 'Crunch' && i === 1) x.delay.on = false;
+  if (p.name === 'Lead' && i === 1) x.delay.on = false;
+}));
+function pt(cx, cy, r, deg) { const a = deg * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; }
+function arcPath(cx, cy, r, f) {            // 270 Grad Bogen, Start unten links (135 Grad), im Uhrzeigersinn
+  const s = pt(cx, cy, r, 135), e = pt(cx, cy, r, 135 + 270 * f);
+  if (f <= 0.002) return '';
+  return 'M' + s[0].toFixed(2) + ' ' + s[1].toFixed(2) + ' A' + r + ' ' + r + ' 0 ' + (270 * f > 180 ? 1 : 0) + ' 1 ' + e[0].toFixed(2) + ' ' + e[1].toFixed(2);
+}
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { sel: 'amp', p: 0, s: 0, data: clone(PRESETS) };
+  }
+  edit(fn) { const nd = clone(this.state.data); fn(nd); this.setState({ data: nd }); }
+  renderVals() {
+    const st = this.state, pr = st.data[st.p], sc = pr.scenes[st.s];
+    const bd = (id) => {
+      const k = BLOCKS.find((b) => b.id === id).scene;
+      if (k === true) return sc[id];
+      if (k === 'onoff') return { on: sc[id].on, vals: pr.g[id].vals };
+      return pr.g[id];
+    };
+
+    const presets = st.data.map((x, i) => ({
+      name: x.name, num: String(i + 1).padStart(2, '0'),
+      sub: x.scenes.length + ' Szenen · ' + MODELS[x.scenes[0].amp.model].n,
+      border: st.p === i ? '#f0a93b' : '#2a303a', bg: st.p === i ? '#241f14' : '#1e232b',
+      numColor: st.p === i ? '#f0a93b' : '#9aa3b0',
+      pick: () => this.setState({ p: i, s: 0 })
+    }));
+
+    const scenes = pr.scenes.map((x, i) => ({
+      num: 'Szene ' + (i + 1), name: x.name, sub: MODELS[x.amp.model].n + (x.drive.on ? ' + Drive' : ''),
+      pressed: st.s === i, border: st.s === i ? '#f0a93b' : '#2a303a', bg: st.s === i ? '#241f14' : '#1e232b',
+      numColor: st.s === i ? '#f0a93b' : '#9aa3b0',
+      pick: () => this.setState({ s: i })
+    }));
+    const models = new Set(pr.scenes.map((x) => x.amp.model));
+    const hint = models.size > 1
+      ? { text: 'Szenen mit anderem Modell schalten mit einer kurzen Tonlücke um (Messung steht aus).', color: '#f0d9a8' }
+      : { text: 'Alle Szenen nutzen dasselbe Modell, das Umschalten ist nahtlos.', color: '#9fe0cb' };
+    const copyNext = () => this.edit((nd) => {
+      const cur = nd[st.p].scenes[st.s], nx = nd[st.p].scenes[(st.s + 1) % nd[st.p].scenes.length];
+      ['drive', 'amp', 'cab', 'reverb', 'chorus', 'delay'].forEach((k) => { nx[k] = clone(cur[k]); });
+      nd[st.p].scenes[(st.s + 1) % nd[st.p].scenes.length] = nx;
+    });
+
+    const blocks = BLOCKS.map((b, i) => {
+      const d = bd(b.id), on = d.on, selected = st.sel === b.id;
+      let sub;
+      if (b.id === 'amp') sub = MODELS[d.model].n;
+      else if (b.id === 'cab') sub = IRS[d.ir].n;
+      else sub = PARAMS[b.id].slice(0, 2).map((p) => p[1]).join(' · ');
+      return {
+        name: b.name, sub, arrow: i < BLOCKS.length - 1, pressed: selected, onPressed: on,
+        scope: b.scene === true ? 'pro Szene' : b.scene ? 'Ein/Aus pro Szene' : 'für alle', scopeColor: b.scene ? '#f0a93b' : '#8a93a0',
+        border: selected ? '#f0a93b' : '#2a303a', bg: selected ? '#241f14' : '#1e232b',
+        nameColor: on ? '#e9e7e2' : '#8a93a0', onColor: on ? '#e9e7e2' : '#9aa3b0',
+        dot: on ? '#46c2a0' : '#4a5260', onText: on ? 'Ein' : 'Aus',
+        select: () => this.setState({ sel: b.id }),
+        toggle: () => this.edit((nd) => { const t = b.scene ? nd[st.p].scenes[st.s][b.id] : nd[st.p].g[b.id]; t.on = !t.on; })
+      };
+    });
+
+    const sb = BLOCKS.find((b) => b.id === st.sel), sd = bd(st.sel);
+    const sel = {
+      name: sb.id === 'amp' ? 'Amp · ' + MODELS[sd.model].n : sb.id === 'cab' ? 'Cab · ' + IRS[sd.ir].n : sb.name,
+      desc: sb.desc, hasChoices: st.sel === 'amp' || st.sel === 'cab',
+      choiceTitle: st.sel === 'amp' ? 'Modell (A2-Lite, Lautheit-Ausgleich)' : 'Impulsantwort',
+      stateText: sd.on ? 'Aktiv' : 'Bypass', stateColor: sd.on ? '#9fe0cb' : '#9aa3b0',
+      scopeText: sb.scene === true ? 'Gilt nur in Szene ' + (st.s + 1) + ' (' + sc.name + ')' : sb.scene ? 'Ein/Aus gilt nur in Szene ' + (st.s + 1) + ', die Werte gelten für alle Szenen von „' + pr.name + '“' : 'Gilt für alle Szenen von „' + pr.name + '“',
+      scopeColor: sb.scene ? '#f0d9a8' : '#c9ced6'
+    };
+    const list = st.sel === 'amp' ? MODELS : st.sel === 'cab' ? IRS : [];
+    const cur = st.sel === 'amp' ? sd.model : st.sel === 'cab' ? sd.ir : -1;
+    const choices = list.map((m, i) => ({
+      label: m.n, meta: m.meta, pressed: cur === i, border: cur === i ? '#f0a93b' : '#2a303a', bg: cur === i ? '#241f14' : '#1e232b',
+      color: '#e9e7e2', weight: cur === i ? 600 : 500,
+      pick: () => this.edit((nd) => { const t = nd[st.p].scenes[st.s][st.sel]; if (st.sel === 'amp') t.model = i; else t.ir = i; })
+    }));
+    const params = PARAMS[st.sel].map((p) => {
+      const v = sd.vals[p[0]];
+      const text = (p[4] < 1 ? v.toFixed(1) : String(Math.round(v))) + p[5];
+      const f = Math.max(0, Math.min(1, (v - p[2]) / (p[3] - p[2])));
+      const d = pt(44, 44, 36, 135 + 270 * f);
+      return {
+        label: p[1], min: p[2], max: p[3], step: p[4], value: v, text,
+        track: arcPath(44, 44, 36, 1), arc: arcPath(44, 44, 36, f), dx: d[0].toFixed(2), dy: d[1].toFixed(2),
+        set: (e) => this.edit((nd) => {
+          const t = BLOCKS.find((b) => b.id === st.sel).scene === true ? nd[st.p].scenes[st.s][st.sel] : nd[st.p].g[st.sel];
+          t.vals[p[0]] = Number(e.target.value);
+        })
+      };
+    });
+
+    let total = 0;
+    const segs = BLOCKS.filter((b) => bd(b.id).on).map((b) => {
+      total += b.cpu;
+      return { w: b.cpu, color: b.color, label: b.id === 'amp' ? 'Amp + Klang' : b.name, kind: b.est ? 'Schätzung' : 'Messung', val: b.cpu + ' %' };
+    });
+    const hot = total > 90, warm = total > 75;
+    const cpu = {
+      total, color: hot ? '#ff7a6b' : warm ? '#f0a93b' : '#e9e7e2',
+      noteColor: hot ? '#ffb1a8' : '#9aa3b0',
+      note: hot ? 'Zu knapp: Es drohen Aussetzer. Einen Effekt ausschalten.'
+        : 'Amp, Klang und Cab zusammen sind gemessen (61 %), die Aufteilung und alle Effekte sind Schätzwerte.'
+    };
+    return { presets, scenes, hint, copyNext, blocks, sel, choices, params, segs, cpu };
+  }
+}
+</script>
+</body>
+</html>
