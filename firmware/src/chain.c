@@ -1,6 +1,7 @@
 /* Signal chain: in gain -> NAM A2-Lite -> 4-band EQ -> cab IR (FIR) -> out level */
 #include <string.h>
 #include "chain.h"
+#include "tuner.h"
 #include "nam_a2lite.h"
 #include "fir.h"
 
@@ -250,6 +251,7 @@ HOT void chain_process(const float *in, float *outl, float *outr, int n)
             s_fir_slot_r = sr;
         }
     }
+    tuner_feed(in, n);
     float pk = 0.0f;
     for (int i = 0; i < n; i++) { float a = in[i] < 0 ? -in[i] : in[i]; if (a > pk) pk = a; }
     if (pk > s_pk_in) s_pk_in = pk;
@@ -276,7 +278,7 @@ HOT void chain_process(const float *in, float *outl, float *outr, int n)
     if (s_active.cab_on) fir_process(&s_fir, buf2, buf, n);
     else memcpy(buf, buf2, (size_t)n * sizeof(float));
     if (sep) fir_process(&s_fir_r, buf2, bufr, n);
-    const float og = s_active.out_gain * s_cur_trim;
+    const float og = tuner_active() ? 0.0f : s_active.out_gain * s_cur_trim;      /* Stimmgeraet: Ausgang stumm */
     float po = 0.0f;
     for (int i = 0; i < n; i++) {
         outl[i] = buf[i] * og; outr[i] = (sep ? bufr[i] : buf[i]) * og;

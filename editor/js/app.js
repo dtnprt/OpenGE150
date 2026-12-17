@@ -1,4 +1,4 @@
-import { Ge150, BLK, DeviceError, midiSupported } from './midi.js';
+import { Ge150, BLK, SET, DeviceError, midiSupported } from './midi.js';
 import { parseNam, NamError } from './nam.js';
 import { readWav, prepareIr, WavError } from './wav.js';
 import { buildPack, MAX_PROFILES, PACK_ADDR, USER_END } from './pack.js';
@@ -79,7 +79,9 @@ async function addFiles(files, kind) {
 
 async function loadDemo() {
   try {
-    const [nam, wav] = await Promise.all([fetch('../demo/A2.nam').then((r) => { if (!r.ok) throw new Error('demo/A2.nam not found (start the editor from the project folder)'); return r.text(); }), fetch('../demo/demo_cab.wav').then((r) => r.arrayBuffer())]);
+    // hosted site: demo/ next to index.html; from the project folder (editor/): ../demo/
+    const base = (await fetch('demo/A2.nam', { method: 'HEAD' }).catch(() => null))?.ok ? 'demo/' : '../demo/';
+    const [nam, wav] = await Promise.all([fetch(base + 'A2.nam').then((r) => { if (!r.ok) throw new Error('demo/A2.nam not found (start the editor from the project folder)'); return r.text(); }), fetch(base + 'demo_cab.wav').then((r) => r.arrayBuffer())]);
     lib = { models: [], irs: [] };
     await addNamText(nam, 'NAM A2 Demo');
     addIr('Demo Cab', prepareIr(readWav(wav)));
@@ -125,6 +127,31 @@ async function refreshNames(s) {
   };
   await fill($('model'), 0, s.nAmp, '(no model on the device)');
   await fill($('ir'), 1, s.nCab, '(no IR on the device)');
+  const cr = $('cabR');
+  cr.replaceChildren(new Option('Same as left', '0'));
+  for (let i = 0; i < s.nCab; i++) cr.append(new Option(`${i + 1}. ${await dev.name(1, i)}`, String(i + 1)));
+}
+
+// ---------- Device settings, tuner ----------
+const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+let tunerOn = false, pollTick = 0;
+function showSettings(g) {
+  const fresh = (id) => Date.now() - (lastEdit[id] || 0) > 800;
+  setToggle('eqOn', g.eqOn); setToggle('midiSend', !g.midiSendOff); setToggle('midiRecv', !g.midiRecvOff); setToggle('midiCc', !g.midiCcOff); setToggle('bigDisplay', g.bigDisplay);
+  if (fresh('cabR')) $('cabR').value = String(g.cabR);
+  if (fresh('pedalTgt')) $('pedalTgt').value = g.pedalIn ? '1' : '0';
+  if (fresh('midiCh')) $('midiCh').value = String(g.midiCh);
+  tunerOn = g.view === 2;
+  $('tunBtn').textContent = tunerOn ? 'Stop tuner' : 'Start tuner'; $('tunBox').hidden = !tunerOn;
+  if (tunerOn) {
+    const note = $('tunNote'), needle = $('tunNeedle');
+    if (g.tuner && g.tuner.hz >= 16.4) {
+      const n = Math.round(12 * Math.log2(g.tuner.hz / 440) + 57), ref = 440 * 2 ** ((n - 57) / 12), cents = 1200 * Math.log2(g.tuner.hz / ref);
+      note.textContent = `${NOTES[((n % 12) + 12) % 12]}${Math.floor(n / 12)}`; note.className = Math.abs(cents) <= 4 ? 'ok' : '';
+      needle.style.left = `${50 + Math.max(-50, Math.min(50, cents))}%`; needle.className = Math.abs(cents) <= 4 ? 'ok' : '';
+      $('tunHz').textContent = `${g.tuner.hz.toFixed(1)} Hz · ${cents >= 0 ? '+' : ''}${cents.toFixed(1)} cent`;
+    } else { note.textContent = '--'; note.className = ''; needle.style.left = '50%'; $('tunHz').textContent = ''; }
+  }
 }
 
 const pct = (db) => `${Math.max(0, Math.min(100, ((db + 60) / 60) * 100)).toFixed(1)}%`;
@@ -149,7 +176,10 @@ function showStatus(s) {
 async function poll() {
   if (busy || uploading || bulk || !dev.connected) return;
   busy = true;
-  try { const s = await dev.status(); await refreshNames(s); showStatus(s); } catch (e) { if (dev.connected) console.warn(e); } finally { busy = false; }
+  try {
+    const s = await dev.status(); await refreshNames(s); showStatus(s);
+    if (tunerOn || ++pollTick % 5 === 0) showSettings(await dev.settings());
+  } catch (e) { if (dev.connected) console.warn(e); } finally { busy = false; }
 }
 
 // ---------- Aktionen ----------
@@ -158,7 +188,8 @@ async function connect() {
   try {
     const v = await dev.connect();
     $('btnConnect').textContent = 'Reconnect';
-    $('connState').textContent = `Verbunden (GD32 v${v.major}.${v.minor})`; $('connState').className = 'chip on';
+    $('connState').textContent = `Connected (GD32 v${v.major}.${v.minor})`; $('connState').className = 'chip on';
+    if (v.major === 0 && v.minor < 20) notice(`GD32 firmware v${v.major}.${v.minor}: tuner, device settings and per-preset extras need v0.20 or newer. Update it below ("UI firmware (GD32) over USB").`, 'info');
     namesKey = ''; renderLib(); poll(); loadPresets();
   } catch (e) { fail(e); $('connState').textContent = 'Not connected'; $('connState').className = 'chip off'; }
 }
@@ -360,6 +391,13 @@ bindToggle('ampOn', BLK.AMP); bindToggle('gateOn', BLK.NS); bindToggle('cabOn', 
 bindSelect('model', BLK.AMP); bindSelect('ir', BLK.CAB);
 $('model').addEventListener('change', () => { lastEdit.model = Date.now(); }); $('ir').addEventListener('change', () => { lastEdit.ir = Date.now(); });
 $('pedalOn').addEventListener('change', () => { lastEdit.pedalOn = Date.now(); dev.setPedalMode($('pedalOn').checked).catch(fail); });
+$('eqOn').addEventListener('change', () => { lastEdit.eqOn = Date.now(); dev.set(BLK.EQ, 0, $('eqOn').checked ? 1 : 0).catch(fail); });
+for (let i = 0; i < 17; i++) $('midiCh').append(new Option(i === 16 ? 'Omni (all channels)' : `Channel ${i + 1}`, String(i)));
+const bindSetting = (id, key, conv = (v) => +v) => $(id).addEventListener('change', () => { lastEdit[id] = Date.now(); dev.setSetting(key, conv($(id).type === 'checkbox' ? ($(id).checked ? 1 : 0) : $(id).value)).catch(fail); });
+bindSetting('cabR', SET.CAB_R); bindSetting('pedalTgt', SET.PEDAL_TARGET); bindSetting('midiCh', SET.MIDI_CH);
+bindSetting('midiSend', SET.MIDI_SEND); bindSetting('midiRecv', SET.MIDI_RECV); bindSetting('midiCc', SET.MIDI_CC); bindSetting('bigDisplay', SET.BIG_DISPLAY);
+$('tunBtn').onclick = () => dev.setSetting(SET.TUNER, tunerOn ? 0 : 1).catch(fail);
+$('setStore').onclick = () => dev.setSetting(SET.STORE, 0).then(() => notice('Settings stored in the device.', 'info')).catch(fail);
 $('pedalReset').onclick = () => dev.resetPedal().catch(fail);
 $('btnConnect').onclick = connect;
 $('btnUpload').onclick = upload;

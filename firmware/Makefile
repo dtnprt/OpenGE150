@@ -8,7 +8,7 @@ CFLAGS  = -mcpu=cortex-m7 -mthumb -mfpu=fpv5-d16 -mfloat-abi=hard -O2 -g \
           -fno-common -fno-math-errno -Isrc '-DNAM_HOT=__attribute__((section(".ramfunc")))' $(DEFS)
 LDFLAGS = -T src/linker.ld -Wl,-u,bridge_inject -nostartfiles -nostdlib -Wl,--gc-sections -lc -lgcc
 
-SRC = src/startup.c src/main.c src/audio.c src/nam_a2lite.c src/rtt.c src/chain.c src/fir.c src/bridge.c src/profiles.c src/qspi.c src/ota.c
+SRC = src/startup.c src/main.c src/audio.c src/nam_a2lite.c src/rtt.c src/chain.c src/fir.c src/bridge.c src/profiles.c src/qspi.c src/ota.c src/tuner.c
 
 all: build/ge150_passthrough.bin build/ge150_nam_test.bin
 

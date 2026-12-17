@@ -18,6 +18,7 @@
 #include "rtt.h"
 #include "profiles.h"
 #include "ota.h"
+#include "tuner.h"
 #include "qspi.h"
 
 #define U5 0x40194000u
@@ -175,8 +176,10 @@ static void handle_frame(const uint8_t *f)
 
     if (b == 0xE0 && prm == 0x83) { send4(0xE0, 0x84, 0x00, 0x00); return; }   /* SAI mode: ack only */
     if (b == 0xFB) {
+        if (prm == 0x88) { tuner_set(val != 0); return; }                        /* FB 88: Stimmgeraet an/aus (Ausgang stumm) */
         if (prm >= 0x80 && prm < 0x88) { glob[prm - 0x80] = val; if (prm == 0x80 || prm == 0x82 || prm == 0x87) apply(); }
-        if (prm == 0x86) {                                       /* GD32 fragt nach "DSP ready": immer antworten (GD32 kann ohne RT-Reset neu starten), hoechstens alle 300 ms */
+        if (prm == 0x86) {
+            tuner_set(0);                                            /* GD32 (neu) gestartet: Stimmgeraet sicher aus */                                       /* GD32 fragt nach "DSP ready": immer antworten (GD32 kann ohne RT-Reset neu starten), hoechstens alle 300 ms */
             static uint32_t last_ans;
             const uint32_t now = REG32(DWT_CYCCNT);
             if (!handshake_sent || (now - last_ans) > 180000000u) { send4(0xAA, 0xAA, 0x00, 0x00); last_ans = now; handshake_sent++; }
@@ -217,6 +220,15 @@ static void meter_service(void)
     uint8_t fl = (m.gate_open ? 1 : 0) | (m.clip ? 2 : 0) | (chain_has_model() ? 4 : 0) | (profiles_model_count() ? 8 : 0);
     const uint8_t f[4] = { 0xE5, db7(m.in_db), db7(m.out_db), fl };
     tx(f, 4);                                  /* ohne RTT-Log (20 Hz wuerden den Puffer fuellen) */
+    if (tuner_active()) {                      /* E7 hz_hi hz_lo conf: Tonhoehe in 0,1 Hz, alle ~100 ms (jeder 2. Pegelrahmen) */
+        static uint8_t tc;
+        if (++tc >= 2u) {
+            tc = 0;
+            unsigned hz10, conf; tuner_pitch(&hz10, &conf);
+            const uint8_t t[4] = { 0xE7, (uint8_t)((hz10 >> 7) & 0x7F), (uint8_t)(hz10 & 0x7F), (uint8_t)(conf & 0x7F) };
+            tx(t, 4);
+        }
+    }
     static uint8_t cnt;
     if (++cnt >= 10u) {                        /* Rechenlast alle ~0,5 s: E6 mittel max aux (je 7 Bit, % von 127 gekappt) */
         cnt = 0;

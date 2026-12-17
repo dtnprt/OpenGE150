@@ -3,7 +3,9 @@ import { enc7, dec7, crc16, crc32 } from './codec.js';
 import { PACK_ADDR } from './pack.js';
 
 const HDR = [0xf0, 0x7d, 0x4f, 0x47];
-export const BLK = { AMP: 2, CAB: 3, NS: 4 };
+export const BLK = { AMP: 2, CAB: 3, NS: 4, EQ: 5 };
+// ids of the SSET command (0x17), see docs/EDITOR_PROTOCOL.md
+export const SET = { EQ: 0, CAB_R: 1, PEDAL_TARGET: 2, MIDI_SEND: 3, MIDI_RECV: 4, MIDI_CC: 5, CAB_GLOBAL: 6, BIG_DISPLAY: 7, MIDI_CH: 8, TUNER: 9, STORE: 10 };
 
 export class DeviceError extends Error {}
 export const midiSupported = () => typeof navigator !== 'undefined' && !!navigator.requestMIDIAccess;
@@ -78,12 +80,13 @@ export class Ge150 {
     return {
       name: String.fromCharCode(...d.subarray(0, 16)).replace(/[\x00\s]+$/, ''),
       ampOn: !!d[16], model: d[17], cabOn: !!d[18], ir: d[19], nsOn: !!d[20], amp: [...d.subarray(21, 27)], gate: [...d.subarray(27, 30)],
+      eqOff: !!((d[30] ?? 0) & 1), pedalIn: !!((d[30] ?? 0) & 2), cabR: d[31] ?? 0,
     };
   }
   async presetSet(i, p) {
     const nm = [...(p.name || '').padEnd(16, ' ').slice(0, 16)].map((c) => (c.charCodeAt(0) >= 32 && c.charCodeAt(0) < 127 ? c.charCodeAt(0) : 63));
     const clamp = (v) => Math.max(0, Math.min(100, v | 0));
-    const r = await this.request(0x12, [i, ...nm, p.ampOn ? 1 : 0, p.model & 0x7f, p.cabOn ? 1 : 0, p.ir & 0x7f, p.nsOn ? 1 : 0, ...p.amp.map(clamp), ...p.gate.map(clamp)], 1500);
+    const r = await this.request(0x12, [i, ...nm, p.ampOn ? 1 : 0, p.model & 0x7f, p.cabOn ? 1 : 0, p.ir & 0x7f, p.nsOn ? 1 : 0, ...p.amp.map(clamp), ...p.gate.map(clamp), (p.eqOff ? 1 : 0) | (p.pedalIn ? 2 : 0), (p.cabR ?? 0) & 0x7f], 1500);
     if (r[4] !== 0x52 || r[5] !== 0) throw new DeviceError(`Preset ${i + 1} was not accepted`);
   }
   async presetSelect(i) { const r = await this.request(0x13, [i], 1500); if (r[4] !== 0x53 || r[5] !== 0) throw new DeviceError('Preset-Wahl abgelehnt'); }
@@ -103,6 +106,20 @@ export class Ge150 {
   async set(blk, par, value) {
     const r = await this.request(0x10, [blk, par, (value >> 7) & 0x7f, value & 0x7f], 1000);
     if (r[4] !== 0x50 || r[5] !== 0) throw new DeviceError(`Geraet lehnt Einstellung ab (${r[5]})`);
+  }
+  /** Device settings (SGET). tuner: {hz, conf} while the tuner runs on the device. */
+  async settings() {
+    const r = await this.request(0x16, [], 1000);
+    if (r[4] !== 0x56) throw new DeviceError('Unexpected response to SGET');
+    const d = r.subarray(5, r.length - 1);
+    return {
+      eqOn: !!d[0], cabR: d[1], pedalIn: !!d[2], midiSendOff: !!(d[3] & 1), midiRecvOff: !!(d[3] & 2), midiCcOff: !!(d[3] & 4), cabOff: !!(d[3] & 8), bigDisplay: !!(d[3] & 16),
+      midiCh: d[4], pedalMode: !!d[5], view: d[6], nCab: d[7], tuner: d[11] ? { hz: ((d[8] << 7) | d[9]) / 10, conf: d[10] } : null,
+    };
+  }
+  async setSetting(id, value) {
+    const r = await this.request(0x17, [id, (value >> 7) & 0x7f, value & 0x7f], id === 10 ? 4000 : 1500);
+    if (r[4] !== 0x57 || r[5] !== 0) throw new DeviceError(`The device does not accept this setting (${id})`);
   }
   setPedalMode(on) { return this.request(0x11, [0, 0, on ? 1 : 0], 1000); }
   resetPedal() { return this.request(0x11, [1, 0, 0], 1000); }

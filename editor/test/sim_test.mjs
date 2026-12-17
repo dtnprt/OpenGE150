@@ -51,6 +51,27 @@ function gdFw(cmd, p) {
   }
   return reply(0x7f, [cmd]);
 }
+// Einstellungen + Presets (wie firmware_gd32/src/main.c: SGET 16 / SSET 17, PGET 04 / PSET 12 mit rsv-Bytes)
+const cfg = { eq: 1, cabR: 0, pedIn: 0, flags: 0, ch: 0, pedMode: 0, view: 0, nCab: 1, tun: null };
+const presetMem = Array.from({ length: 32 }, (_, i) => ({ name: ('P' + i).padEnd(16, ' '), core: [1, 0, 1, 0, 0, 50, 50, 50, 50, 50, 80, 40, 35, 60], rsv: [0, 0] }));
+function gdCfg(cmd, d) {
+  if (cmd === 0x16) return reply(0x56, [cfg.eq, cfg.cabR, cfg.pedIn, cfg.flags, cfg.ch, cfg.pedMode, cfg.view, cfg.nCab, ...(cfg.tun ? [(cfg.tun.hz10 >> 7) & 127, cfg.tun.hz10 & 127, cfg.tun.conf, 1] : [0, 0, 0, 0])]);
+  if (cmd === 0x17) {
+    const [id, hi, lo] = d, v = (hi << 7) | lo; let st = 0;
+    const flag = (bit) => { if (v) cfg.flags &= ~bit; else cfg.flags |= bit; };
+    if (id === 0) cfg.eq = v ? 1 : 0; else if (id === 1) { if (v > cfg.nCab) st = 1; else cfg.cabR = v; }
+    else if (id === 2) cfg.pedIn = v ? 1 : 0; else if (id === 3) flag(1); else if (id === 4) flag(2); else if (id === 5) flag(4);
+    else if (id === 6) { dev.cab.on = v ? 1 : 0; if (v) cfg.flags &= ~8; else cfg.flags |= 8; }
+    else if (id === 7) { if (v) cfg.flags |= 16; else cfg.flags &= ~16; }
+    else if (id === 8) { if (v > 16) st = 1; else cfg.ch = v; }
+    else if (id === 9) { cfg.view = v ? 2 : 0; cfg.tun = v ? { hz10: 824, conf: 120 } : null; }
+    else if (id !== 10) st = 1;
+    return reply(0x57, [st]);
+  }
+  if (cmd === 0x04) { const p = presetMem[d[0]]; return reply(0x44, [...Buffer.from(p.name), ...p.core, p.rsv[0], p.rsv[1]]); }
+  if (cmd === 0x12) { const i = d[0], body = [...d.subarray(1)]; presetMem[i] = { name: String.fromCharCode(...body.slice(0, 16)), core: body.slice(16, 30), rsv: body.length >= 32 ? [body[30], body[31]] : [0, 0] }; return reply(0x52, [0]); }
+  return null;
+}
 function gd32(msg) {
   const cmd = msg[4], d = msg.subarray(5, msg.length - 1);
   if (cmd === 0x01) return reply(0x41, gdVer);
@@ -64,6 +85,7 @@ function gd32(msg) {
     if (par === 0) t.on = v; else if (par === 1) t.type = v; else t.p[par - 2] = v;
     return reply(0x50, [0]);
   }
+  { const r = gdCfg(cmd, d); if (r) return r; }
   if (cmd === 0x20) { const f = dec7(d); return reply(0x21, [...enc7(rtHandle(f))]); }
   if (cmd >= 0x30 && cmd <= 0x34) return gdFw(cmd, dec7(d));
   return reply(0x7f, [cmd]);
@@ -127,4 +149,23 @@ ok(['Erasing', 'Writing', 'Verifying'].every((p) => gph.has(p)), 'GD32-Update: F
 const gimg2 = gimg.slice(0, 0x1001);                       // ungerade Laenge -> mit 0xFF aufgefuellt
 gr = await g.updateGd32(gimg2);
 ok(gdApp.length === 0x1002 && gdApp[0x1001] === 0xff, 'GD32-Update: ungerade Laenge aufgefuellt, zweites Update ueber altem Inhalt');
+// ---- Einstellungen, Tuner, Preset-Zusatzfelder ----
+let cf = await g.settings();
+ok(cf.eqOn && cf.cabR === 0 && !cf.pedalIn && !cf.midiSendOff && cf.midiCh === 0 && cf.view === 0 && cf.tuner === null, 'SGET: Anfangszustand');
+const { SET } = await import('../js/midi.js');
+await g.setSetting(SET.EQ, 0); await g.setSetting(SET.CAB_R, 1); await g.setSetting(SET.PEDAL_TARGET, 1);
+await g.setSetting(SET.MIDI_SEND, 0); await g.setSetting(SET.MIDI_CC, 0); await g.setSetting(SET.BIG_DISPLAY, 1); await g.setSetting(SET.MIDI_CH, 16);
+cf = await g.settings();
+ok(!cf.eqOn && cf.cabR === 1 && cf.pedalIn && cf.midiSendOff && !cf.midiRecvOff && cf.midiCcOff && cf.bigDisplay && cf.midiCh === 16, 'SSET: EQ, CAB R, Pedal-Ziel, MIDI, Grossanzeige, Kanal');
+await g.setSetting(SET.CAB_GLOBAL, 0); cf = await g.settings(); ok(cf.cabOff, 'SSET: Cab global aus');
+let rejected = false; try { await g.setSetting(SET.CAB_R, 5); } catch { rejected = true; } ok(rejected, 'SSET: CAB R ausserhalb abgelehnt');
+await g.setSetting(SET.TUNER, 1); cf = await g.settings();
+ok(cf.view === 2 && cf.tuner && Math.abs(cf.tuner.hz - 82.4) < 1e-9 && cf.tuner.conf === 120, 'Tuner: laeuft, Frequenz 82,4 Hz');
+await g.setSetting(SET.TUNER, 0); cf = await g.settings(); ok(cf.view === 0 && cf.tuner === null, 'Tuner: beendet');
+await g.setSetting(SET.STORE, 0);
+const pp = await g.presetGet(3);
+ok(pp.name === 'P3' && !pp.eqOff && !pp.pedalIn && pp.cabR === 0 && pp.amp[5] === 80, 'PGET: Standardpreset inkl. Zusatzfelder');
+await g.presetSet(3, { ...pp, eqOff: true, pedalIn: true, cabR: 4 });
+const p2 = await g.presetGet(3);
+ok(p2.eqOff && p2.pedalIn && p2.cabR === 4 && p2.name === 'P3', 'PSET/PGET: EQ aus, Pedal-Ziel Eingang, CAB R roundtrip');
 process.exit(fails ? 1 : 0);

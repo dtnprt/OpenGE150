@@ -1,5 +1,7 @@
 # OpenGE150 Editor
 
+**Online: https://dtnprt.github.io/OpenGE150/** (Chrome or Edge; deployed from this folder with `tools/deploy_pages.sh`).
+
 Statische Webseite (keine Installation, kein Build). Spricht per **WebMIDI-SysEx** mit dem Gerät (`OpenGE150 MIDI`).
 
 ```
@@ -17,3 +19,6 @@ WebMIDI mit SysEx braucht Chrome/Edge und `localhost` oder HTTPS; der Browser fr
 
 Tests (Node): `node editor/test/pack_test.mjs` (Paket byteidentisch zu `tools/make_pack.py`), `node editor/test/sim_test.mjs` (Protokoll gegen simuliertes Gerät).
 Protokoll: `docs/EDITOR_PROTOCOL.md`.
+
+- **Geraet-Einstellungen (SysEx 16/17):** EQ, CAB R, Pedal-Ziel, MIDI (Kanal, PC senden/empfangen, CC), Grossanzeige, Cab-Simulation global, Tuner mit Anzeige im Browser; "Store settings" schreibt sie in den Flash. Benoetigt GD32 v0.20.
+- **Firmware:** RT und GD32 per USB-MIDI (Abschnitte "RT firmware" und "UI firmware (GD32) over USB"); Update-Modus (WebHID) nur als Rettungsweg.
