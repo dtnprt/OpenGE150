@@ -19,6 +19,7 @@
 #include "profiles.h"
 #include "ota.h"
 #include "tuner.h"
+#include "version.h"
 #include "qspi.h"
 
 #define U5 0x40194000u
@@ -235,6 +236,8 @@ static void meter_service(void)
         uint8_t a, mx; uint16_t u, o; rt_load(&a, &mx, &u, &o);
         const uint8_t g[4] = { 0xE6, a > 127 ? 127 : a, mx > 127 ? 127 : mx, 0 };
         tx(g, 4);
+        const uint8_t v[4] = { 0xE8, OG_RT_MAJOR, OG_RT_MINOR, 0 };          /* Firmware-Version des RT */
+        tx(v, 4);
     }
 }
 

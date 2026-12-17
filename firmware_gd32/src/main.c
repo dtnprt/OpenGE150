@@ -421,7 +421,8 @@ static uint32_t rt_ok;
 static uint32_t hs_tries;
 static uint32_t mat_busy_until, master_raw;   /* Poti/Pedal einfrieren, solange eine Matrix-Taste gedrueckt ist */
 static uint32_t ped_mode, ped_min = 4095, ped_max, ped_val = 4095, ped_raw;
-static uint8_t m_in, m_out, m_fl, m_load = 255;    /* Pegel vom RT: 0..127 = -60..0 dBFS; flags 1 Gate offen, 2 Clip, 4 Modell, 8 Paket */
+static uint8_t m_in, m_out, m_fl, m_load = 255;
+static uint8_t rt_vmaj, rt_vmin, rt_ver_ok;                            /* RT-Firmware-Version (Rahmen E8) */    /* Pegel vom RT: 0..127 = -60..0 dBFS; flags 1 Gate offen, 2 Clip, 4 Modell, 8 Paket */
 static uint32_t m_ms;                /* Zeitpunkt des letzten Pegelrahmens */
 
 
@@ -433,6 +434,8 @@ _Static_assert(sizeof(PStoreHdr) == 16, "Header is 16 bytes");
 
 static Preset presets[N_PRESETS];
 static uint32_t cur_preset, preset_dirty, midi_ch;
+#define FW_VMAJOR 0u                  /* GD32-Firmware-Version: einzige Stelle (Splash, Menue, Ping, SysEx) */
+#define FW_VMINOR 22u
 #define SF_NO_SEND 1u                 /* set_flags: Bit gesetzt = Funktion AUS (Standard 0 = alles an) */
 #define SF_NO_RECV 2u
 #define SF_NO_CC   4u
@@ -941,8 +944,10 @@ static void stm_draw(void) {
         *o = 0;
         line(2 + i, b, i == stm_sel ? CYAN : WHITE);
     }
-    line(13, "Pedal controls: saved per preset", GREY);
-    line(14, "Top: change   Bottom: select/back", GREY);
+    line(13, "Top: change   Bottom: select/back", GREY);
+    o = b; o = ap(o, "GD32 v"); o = apl(o, FW_VMAJOR); *o++ = '.'; o = apl(o, FW_VMINOR); o = ap(o, "   RT ");
+    if (rt_ver_ok) { *o++ = 'v'; o = apl(o, rt_vmaj); *o++ = '.'; o = apl(o, rt_vmin); } else o = ap(o, "--");
+    *o = 0; line(14, b, WHITE);
 }
 static void stm_open(void) { stm = 1; fill_rect(0, 0, 320, 240, BLACK); stm_draw(); }
 static void stm_close(void) {
@@ -1294,8 +1299,6 @@ static void sx_reply(uint8_t cmd, const uint8_t *d, uint32_t n) {
  * status: 0 ok, 1 kein Zwischenspeicher/ungueltige Angabe, 2 Flashfehler, 3 Laenge, 4 CRC, 5 Vektortabelle */
 #define FW_APP    0x08004000u
 #define FW_STAGE  0x08040000u
-#define FW_VMAJOR 0u
-#define FW_VMINOR 20u
 static uint32_t fw_max(void) {                                      /* 0 = kein Platz fuer den Zwischenspeicher */
     if (!store_base || store_base < FW_STAGE + 0x10000u) return 0;
     uint32_t m = store_base - FW_STAGE;
@@ -1536,7 +1539,7 @@ static void sysex_service(void) {
     }
     sx_last_ms = g_ms;
     if (in[4] == 0x01) {
-        static const uint8_t r[] = {0xF0, 0x7D, 'O', 'G', 0x41, 0, 20, 0xF7}; /* GD32-Firmware v0.20 */
+        static const uint8_t r[] = {0xF0, 0x7D, 'O', 'G', 0x41, FW_VMAJOR, FW_VMINOR, 0xF7}; /* GD32-Firmware-Version */
         usb_sysex_send(r, sizeof r);
     } else if (in[4] == 0x02) {
         sx_status();
@@ -1649,6 +1652,9 @@ static void rx_poll(void) {
             m_in = win[1]; m_out = win[2]; m_fl = win[3]; m_ms = g_ms; rx_e5++;
         }
         if (win[0] == 0xE7 && win[1] < 0x80 && win[2] < 0x80 && win[3] < 0x80) { tun_hz10 = ((uint32_t)win[1] << 7) | win[2]; tun_conf = win[3]; tun_ms = g_ms | 1u; }   /* Tuner */
+        if (win[0] == 0xE8 && win[1] < 0x80 && win[2] < 0x80 && win[3] == 0) {                        /* RT-Version */
+            if (!rt_ver_ok || rt_vmaj != win[1] || rt_vmin != win[2]) { rt_vmaj = win[1]; rt_vmin = win[2]; rt_ver_ok = 1; if (stm) stm_draw(); }
+        }
         if (win[0] == 0xE6 && win[1] < 0x80 && win[2] < 0x80 && win[3] == 0) m_load = win[1];   /* Rechenlast in % */
         if (win[0] == 0xAA && win[1] == 0xAA && win[2] == 0 && win[3] == 0) {
             rt_ok = 0; /* triggert (erneutes) Laden */
@@ -1719,7 +1725,7 @@ int main(void) {
     text_px(144, 80, "GE150", WHITE, BLACK, 4, 5);
     rect(16, 150, 288, 2, GREEN);
     text_px(28, 164, "open firmware for the Mooer GE150", GREY, BLACK, 1, 33);
-    text_px(160 - 4 * 5, 214, "v0.20", GREY, BLACK, 1, 5);
+    { char vs[12], *vo = vs; *vo++ = 'v'; vo = apl(vo, FW_VMAJOR); *vo++ = '.'; vo = apl(vo, FW_VMINOR); *vo = 0; text_px(160 - 4 * slen(vs), 214, vs, GREY, BLACK, 1, slen(vs)); }
     adc_init();
     uart_init();
     leds_update();
@@ -1875,13 +1881,21 @@ int main(void) {
         }
         /* Fusstaster: links Preset runter, rechts Preset hoch */
         uint8_t f1 = (uint8_t)rd(GPIOA_BASE, 8);
+        static uint32_t fl_t0, fl_pend;                              /* linker Fusstaster: kurz = Preset runter (beim Loslassen), lang = Tuner */
         if (f1 != fl) {
             fl = f1;
-            if (!f1 && dbg == 2) tun_close();
-            else if (!f1 && !brw && !ned && !stm && !dbg) {
+            if (!f1) {                                               /* gedrueckt */
+                if (dbg == 2) tun_close();
+                else if (!brw && !ned && !stm && !dbg) { fl_t0 = g_ms; fl_pend = 1; }
+            } else if (fl_pend) {                                    /* vor Ablauf losgelassen: kurzer Druck */
+                fl_pend = 0;
                 preset_select(cur_preset + N_PRESETS - 1u);
                 midi_pc_out();
             }
+        }
+        if (fl_pend && !f1 && (uint32_t)(g_ms - fl_t0) >= 700u) {    /* lang gehalten: Tuner */
+            fl_pend = 0;
+            if (!(dbg || stm || brw || ned)) tun_open();
         }
         uint8_t f2 = (uint8_t)rd(GPIOB_BASE, 11);
         if (f2 != fr) {

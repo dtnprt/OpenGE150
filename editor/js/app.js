@@ -11,7 +11,13 @@ let st = null, busy = false, namesKey = '', uploading = false;
 const lastEdit = {};
 
 // ---------- Hinweise ----------
-function notice(msg, kind = 'error') { const n = $('notice'); n.textContent = msg; n.className = kind === 'info' ? 'info' : ''; n.hidden = !msg; }
+function log(msg) {
+  const el = $('log'), t = new Date().toLocaleTimeString();
+  el.textContent += `${t}  ${msg}\n`;
+  if (el.textContent.length > 20000) el.textContent = el.textContent.slice(-12000);
+  el.scrollTop = el.scrollHeight; $('logLast').textContent = msg;
+}
+function notice(msg, kind = 'error') { const n = $('notice'); n.textContent = msg; n.className = kind === 'info' ? 'info' : ''; n.hidden = !msg; if (msg) log((kind === 'info' ? '' : 'ERROR: ') + msg.split('\n')[0]); }
 const fail = (e) => { console.error(e); notice(e.message || String(e)); };
 
 // ---------- Bibliothek (im Browser gespeichert) ----------
@@ -141,6 +147,7 @@ function showSettings(g) {
   if (fresh('cabR')) $('cabR').value = String(g.cabR);
   if (fresh('pedalTgt')) $('pedalTgt').value = g.pedalIn ? '1' : '0';
   if (fresh('midiCh')) $('midiCh').value = String(g.midiCh);
+  showChain(st, g);
   tunerOn = g.view === 2;
   $('tunBtn').textContent = tunerOn ? 'Stop tuner' : 'Start tuner'; $('tunBox').hidden = !tunerOn;
   if (tunerOn) {
@@ -165,7 +172,7 @@ function showStatus(s) {
   s.amp.forEach((v, j) => setSlider(`a${j}`, v)); s.gate.forEach((v, j) => setSlider(`g${j}`, v));
   if (Date.now() - (lastEdit.model || 0) > 800) $('model').value = String(s.ampType);
   if (Date.now() - (lastEdit.ir || 0) > 800) $('ir').value = String(s.cabType);
-  markCurrentPreset(); presetInfo();
+  markCurrentPreset(); presetInfo(); showChain(s, null);
   $('pedalVal').textContent = s.pedalMode ? `${Math.round((s.pedal / 4095) * 100)} %` : '';
   const chip = $('connState');
   if (!s.rtOk) { chip.textContent = 'Device connected, DSP starting …'; chip.className = 'chip warn'; }
@@ -182,18 +189,56 @@ async function poll() {
   } catch (e) { if (dev.connected) console.warn(e); } finally { busy = false; }
 }
 
+// ---------- Tabs, Offline-Bildschirm ----------
+const TABS = ['edit', 'files', 'settings', 'firmware'], NEEDS_DEVICE = ['edit', 'settings'];
+let curTab = 'edit';
+function showTab(t) {
+  if (!TABS.includes(t)) t = 'edit';
+  curTab = t;
+  for (const x of TABS) $('page-' + x).hidden = x !== t || (NEEDS_DEVICE.includes(x) && !dev.connected);
+  document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === t));
+  $('offlineScreen').hidden = !(NEEDS_DEVICE.includes(t) && !dev.connected);
+  $('sidebar').hidden = !(t === 'edit' && dev.connected);
+  document.body.classList.toggle('offline', !dev.connected);
+  if (location.hash.slice(1) !== t) history.replaceState(null, '', '#' + t);
+}
+document.querySelectorAll('.tab').forEach((b) => { b.onclick = () => showTab(b.dataset.tab); });
+window.addEventListener('hashchange', () => showTab(location.hash.slice(1)));
+
+// signal chain: click a block -> its panel
+function selectPanel(name) {
+  for (const p of ['gate', 'amp', 'cab', 'pedal']) $('panel-' + p).hidden = p !== name;
+  document.querySelectorAll('#chain .node').forEach((n) => n.classList.toggle('sel', n.dataset.panel === name && (name !== 'amp' || n.id === (selNode || 'nAmp'))));
+}
+let selNode = 'nAmp';
+document.querySelectorAll('#chain .node').forEach((n) => { n.onclick = () => { selNode = n.id; selectPanel(n.dataset.panel); }; });
+function showChain(s, g) {
+  const node = (id, on, txt) => { $(id).classList.toggle('on', !!on); $(id + 'V').textContent = txt; };
+  node('nGate', s.gateOn, s.gateOn ? (s.gateOpen ? 'open' : 'closed') : 'off');
+  node('nAmp', s.ampOn, s.ampOn ? (s.hasModel ? 'on' : 'no model') : 'off');
+  if (g) node('nEq', g.eqOn, g.eqOn ? 'on' : 'off');
+  node('nCab', s.cabOn, s.cabOn ? 'on' : 'off');
+  node('nPedal', s.pedalMode, s.pedalMode ? `${Math.round((s.pedal / 4095) * 100)} %` : 'off');
+}
+
 // ---------- Aktionen ----------
-async function connect() {
+async function connect(access) {
   notice('');
   try {
-    const v = await dev.connect();
+    const v = await dev.connect(access);
+    log(`connected, GD32 v${v.major}.${v.minor}`);
     $('btnConnect').textContent = 'Reconnect';
     $('connState').textContent = `Connected (GD32 v${v.major}.${v.minor})`; $('connState').className = 'chip on';
     if (v.major === 0 && v.minor < 20) notice(`GD32 firmware v${v.major}.${v.minor}: tuner, device settings and per-preset extras need v0.20 or newer. Update it below ("UI firmware (GD32) over USB").`, 'info');
-    namesKey = ''; renderLib(); poll(); loadPresets();
-  } catch (e) { fail(e); $('connState').textContent = 'Not connected'; $('connState').className = 'chip off'; }
+    namesKey = ''; showTab(curTab); renderLib(); poll(); loadPresets();
+  } catch (e) { fail(e); $('connState').textContent = 'Not connected'; $('connState').className = 'chip off'; showTab(curTab); }
 }
-dev.onDisconnect = () => { $('connState').textContent = 'Not connected'; $('connState').className = 'chip off'; renderLib(); notice('Connection to the device lost.'); };
+dev.onDisconnect = () => { $('connState').textContent = 'Not connected'; $('connState').className = 'chip off'; showTab(curTab); renderLib(); notice('Connection to the device lost.'); };
+async function startDemo() {
+  const sim = await import('./sim.js');
+  sim.simSetup(); $('demoBanner').hidden = false; log('demo mode: simulated device');
+  await connect(sim.simAccess());
+}
 
 async function upload() {
   if (!confirm('The pack on the device will be overwritten. Audio drops out briefly while uploading. Continue?')) return;
@@ -326,27 +371,31 @@ function presetInfo() {
 }
 
 function renderPresets() {
-  const ol = $('presetList');
+  const ol = $('presetList'), q = $('search').value.trim().toLowerCase();
   ol.replaceChildren();
   presets.forEach((p, i) => {
+    const num = String(i + 1).padStart(2, '0');
+    if (q && !`${num} ${p.name}`.toLowerCase().includes(q)) return;
     const li = document.createElement('li');
     li.dataset.i = i;
-    li.innerHTML = `<b>${i + 1}</b><input maxlength="16" value=""><button data-a="load">Load</button><button data-a="cap" title="Copy the current device state into this slot">Store here</button>`;
-    const inp = li.querySelector('input');
-    inp.value = p.name;
-    inp.onchange = async () => {
-      try { presets[i] = { ...presets[i], name: inp.value.slice(0, 16) }; await dev.presetSet(i, presets[i]); uncommitted = true; presetInfo(); } catch (e) { fail(e); }
+    li.innerHTML = `<span class="num">${num}</span><span class="nm"></span><button data-a="ren" title="rename">&#9998;</button><button data-a="cap" title="store the current sound in this slot">&#10515;</button>`;
+    li.querySelector('.nm').textContent = p.name || '';
+    const rename = async () => {
+      const nn = prompt('Preset name (max. 16 characters)', presets[i].name);
+      if (nn === null) return;
+      try { presets[i] = { ...presets[i], name: nn.slice(0, 16) }; await dev.presetSet(i, presets[i]); uncommitted = true; presetInfo(); renderPresets(); } catch (e) { fail(e); }
     };
+    li.ondblclick = (e) => { if (!e.target.dataset?.a) rename(); };
     li.onclick = async (e) => {
       const a = e.target.dataset?.a;
       try {
-        if (a === 'load') await dev.presetSelect(i);
+        if (a === 'ren') return rename();
         if (a === 'cap') {
           await dev.presetCapture(i);
           presets[i] = { ...(await dev.presetGet(i)), name: presets[i].name };
           await dev.presetSet(i, presets[i]);
-          uncommitted = true; presetInfo();
-        }
+          uncommitted = true; presetInfo(); log(`stored the current sound in preset ${num}`);
+        } else await dev.presetSelect(i);
       } catch (err) { fail(err); }
     };
     ol.append(li);
@@ -358,6 +407,9 @@ function renderPresets() {
 function markCurrentPreset() {
   if (!st) return;
   [...$('presetList').children].forEach((li) => li.classList.toggle('cur', +li.dataset.i === st.preset));
+  const num = String(st.preset + 1).padStart(2, '0'), nm = presets[st.preset]?.name || '';
+  $('curLabel').textContent = num; $('curName').textContent = nm; $('edLabel').textContent = num; $('edName').textContent = nm || 'No name';
+  $('edDirty').hidden = !st.presetDirty; $('edSave').disabled = !dev.connected;
 }
 
 async function commitPresets() {
@@ -399,7 +451,23 @@ bindSetting('midiSend', SET.MIDI_SEND); bindSetting('midiRecv', SET.MIDI_RECV); 
 $('tunBtn').onclick = () => dev.setSetting(SET.TUNER, tunerOn ? 0 : 1).catch(fail);
 $('setStore').onclick = () => dev.setSetting(SET.STORE, 0).then(() => notice('Settings stored in the device.', 'info')).catch(fail);
 $('pedalReset').onclick = () => dev.resetPedal().catch(fail);
-$('btnConnect').onclick = connect;
+$('btnConnect').onclick = () => connect(); $('offConnect').onclick = () => connect(); $('offDemo').onclick = () => startDemo().catch(fail);
+$('demoExit').onclick = () => location.reload();
+$('search').oninput = renderPresets;
+$('edSave').onclick = async () => {
+  try {
+    const i = st.preset;
+    await dev.presetCapture(i);
+    presets[i] = { ...(await dev.presetGet(i)), name: presets[i].name };
+    await dev.presetSet(i, presets[i]);
+    await dev.presetCommit(); uncommitted = false; presetInfo(); renderPresets();
+    notice(`Preset ${i + 1} stored in the device.`, 'info');
+  } catch (e) { fail(e); }
+};
+$('logToggle').onclick = () => { const h = !$('log').hidden; $('log').hidden = h; $('logToggle').innerHTML = h ? 'Log &#9652;' : 'Log &#9662;'; };
+const about = (v) => { $('aboutDialog').hidden = !v; };
+$('aboutBtn').onclick = () => about(true); $('aboutLink').onclick = (e) => { e.preventDefault(); about(true); }; $('aboutClose').onclick = () => about(false);
+$('aboutDialog').onclick = (e) => { if (e.target === $('aboutDialog')) about(false); };
 $('btnUpload').onclick = upload;
 $('fwPick').onclick = () => { if (dev.connected) $('fileFw').click(); else notice('Connect to the device first.'); };
 $('fwGdPick').onclick = () => { if (dev.connected) $('fileFwGd').click(); else notice('Connect to the device first.'); };
@@ -416,5 +484,5 @@ $('addT3k').onclick = () => t3k.startSelect(t3k.getClientId()).catch(fail);
 $('t3kId').value = t3k.getClientId(); $('t3kId').onchange = () => t3k.setClientId($('t3kId').value);
 $('redir').textContent = location.origin + location.pathname;
 if (!midiSupported()) notice('This browser does not support WebMIDI. Please use Chrome or Edge (Firefox only with an add-on, Safari not at all).');
-renderLib(); fromTone3000Callback();
+renderLib(); fromTone3000Callback(); selectPanel('amp'); showTab(location.hash.slice(1) || 'edit');
 setInterval(poll, 100);

@@ -14,9 +14,9 @@ const dbOf = (v) => (v * 60) / 127 - 60;
 export class Ge150 {
   constructor() { this.input = this.output = null; this.chain = Promise.resolve(); this.waiter = null; this.buf = []; this.access = null; this.onDisconnect = null; }
 
-  async connect() {
-    if (!midiSupported()) throw new DeviceError('This browser does not support WebMIDI. Please use Chrome or Edge.');
-    this.access = await navigator.requestMIDIAccess({ sysex: true });
+  async connect(access) {
+    if (!access && !midiSupported()) throw new DeviceError('This browser does not support WebMIDI. Please use Chrome or Edge.');
+    this.access = access || await navigator.requestMIDIAccess({ sysex: true });      // access: simulated device (demo mode)
     await this._attach();
     return this.ping();
   }
