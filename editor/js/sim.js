@@ -63,7 +63,7 @@ function gdCfg(cmd, d) {
     else if (id !== 10) st = 1;
     return reply(0x57, [st]);
   }
-  if (cmd === 0x04) { const p = presetMem[d[0]]; return reply(0x44, [...Buffer.from(p.name), ...p.core, p.rsv[0], p.rsv[1]]); }
+  if (cmd === 0x04) { const p = presetMem[d[0]]; return reply(0x44, [...new TextEncoder().encode(p.name), ...p.core, p.rsv[0], p.rsv[1]]); }
   if (cmd === 0x12) { const i = d[0], body = [...d.subarray(1)]; presetMem[i] = { name: String.fromCharCode(...body.slice(0, 16)), core: body.slice(16, 30), rsv: body.length >= 32 ? [body[30], body[31]] : [0, 0] }; return reply(0x52, [0]); }
   return null;
 }
@@ -74,7 +74,7 @@ function gd32(msg) {
     const w = (v) => [v >> 7, v & 127];
     return reply(0x42, [1, 80, 100, 1 | 4 | 8, dev.amp.on, dev.amp.type, dev.cab.on, dev.cab.type, dev.ns.on, 2, 1, 100, 0, 31, 127, ...dev.amp.p.flatMap(w), ...dev.ns.p.flatMap(w)]);
   }
-  if (cmd === 0x03) return reply(0x43, [...Buffer.from(d[0] === 0 ? dev.names[d[1]] : dev.irs[d[1]])]);
+  if (cmd === 0x03) return reply(0x43, [...new TextEncoder().encode(d[0] === 0 ? dev.names[d[1]] : dev.irs[d[1]])]);
   if (cmd === 0x10) {
     const [b, par, hi, lo] = d, v = (hi << 7) | lo, t = b === 2 ? dev.amp : b === 3 ? dev.cab : dev.ns;
     if (par === 0) t.on = v; else if (par === 1) t.type = v; else t.p[par - 2] = v;
