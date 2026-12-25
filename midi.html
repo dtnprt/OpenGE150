@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenGE150 - MIDI list</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><b>Open</b>GE150 <small>MIDI list</small></div>
+  <div class="conn"><a href="manual.html">Manual</a> <a href="guide.html">Installation guide</a> <a href="./">Open the editor</a></div>
+</header>
+<main class="content"><div class="page">
+  <div class="card">
+    <h2>Connection</h2>
+    <ul>
+      <li>MIDI runs over the <b>USB-B</b> port. The device appears as <b>OpenGE150 MIDI</b> and needs no driver. It is a USB device, so it needs a computer or another USB host.</li>
+      <li>The channel is 1 to 16 or Omni. With <b>Omni</b> the device listens to all channels and sends on channel 1. The default is channel 1.</li>
+      <li>Set it on the device (SYSTEM) or in the editor under Settings: channel, send program change, receive program change, control change.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h2>Program change</h2>
+    <table class="midi">
+      <tr><th>Program</th><th>Function</th><th>Receives</th><th>Sends</th></tr>
+      <tr><td>0-31</td><td>Preset 1-32</td><td>yes</td><td>when a foot switch changes the preset</td></tr>
+    </table>
+    <p class="hint">Many programs count from 1 and show these as 1-32. Programs above 31 are ignored. Changing the preset discards unsaved changes.</p>
+  </div>
+  <div class="card">
+    <h2>Control change</h2>
+    <table class="midi" id="cc">
+      <tr><th>CC</th><th>Function</th><th>Values 0-127</th><th>Receives</th><th>Sends</th></tr>
+      <tr><td>7</td><td>Master volume knob</td><td>0-100 %</td><td>no</td><td>yes</td></tr>
+      <tr><td>20</td><td>Gain</td><td>-20 to +20 dB, 64 = 0 dB</td><td>yes</td><td>yes</td></tr>
+      <tr><td>21</td><td>Gate threshold</td><td>-80 to -20 dB</td><td>yes</td><td>yes</td></tr>
+      <tr><td>22</td><td>Bass</td><td>-12 to +12 dB, 64 = 0 dB</td><td>yes</td><td>yes</td></tr>
+      <tr><td>23</td><td>Mid</td><td>-12 to +12 dB, 64 = 0 dB</td><td>yes</td><td>yes</td></tr>
+      <tr><td>24</td><td>Treble</td><td>-12 to +12 dB, 64 = 0 dB</td><td>yes</td><td>yes</td></tr>
+      <tr><td>25</td><td>Noise gate on/off</td><td>0-63 off, 64-127 on</td><td>yes</td><td>no</td></tr>
+      <tr><td>26</td><td>EQ on/off</td><td>0-63 off, 64-127 on</td><td>yes</td><td>no</td></tr>
+      <tr><td>27</td><td>Amp (NAM) on/off</td><td>0-63 off, 64-127 on</td><td>yes</td><td>no</td></tr>
+      <tr><td>28</td><td>Cab simulation on/off, all presets</td><td>0-63 off, 64-127 on</td><td>yes</td><td>no</td></tr>
+      <tr><td>29</td><td>Select model</td><td>0 = first model, 1 = second, ...</td><td>yes</td><td>no</td></tr>
+      <tr><td>30</td><td>Select cab IR (left)</td><td>0 = first IR, 1 = second, ...</td><td>yes</td><td>no</td></tr>
+      <tr><td>31</td><td>Preset volume</td><td>-36 to 0 dB</td><td>yes</td><td>yes</td></tr>
+    </table>
+    <ul>
+      <li>"Sends" means: when you turn the control on the device. Changes made in the editor or over MIDI are not sent back.</li>
+      <li>Changes over MIDI apply at once but are not stored. Press SAVE on the device to keep them in the preset.</li>
+      <li>CC 29 and 30 start again from the first entry when the value is higher than the number of loaded models or IRs.</li>
+      <li>While the model browser or the name editor is open on the device, incoming MIDI is ignored.</li>
+      <li>The expression pedal and the tuner have no CC.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h2>Examples (channel 1, hexadecimal)</h2>
+    <table class="midi">
+      <tr><th>Message</th><th>Effect</th></tr>
+      <tr><td><code>C0 04</code></td><td>Select preset 5</td></tr>
+      <tr><td><code>B0 14 40</code></td><td>Gain to the middle (0 dB)</td></tr>
+      <tr><td><code>B0 19 7F</code></td><td>Noise gate on</td></tr>
+      <tr><td><code>B0 1D 01</code></td><td>Second model</td></tr>
+    </table>
+  </div>
+</div></main>
+</body>
+</html>
