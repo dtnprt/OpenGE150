@@ -374,6 +374,14 @@ async function loadOpenFw() {                                        // editor/f
   const bin = async (n) => new Uint8Array(await (await get(n)).arrayBuffer());
   return { manifest, gd32: await bin(manifest.gd32.file), rt: await bin(manifest.rt.file) };
 }
+// Version shown above the install button: from the same manifest that the installation uses
+(async () => {
+  try {
+    const r = await fetch('firmware/manifest.json', { cache: 'no-cache' }); if (!r.ok) return;
+    const m = await r.json();
+    $('updVer').textContent = `Installs UI firmware v${m.gd32.version} and DSP firmware v${m.rt.version}.`; $('updVer').hidden = false;
+  } catch { /* the install button reports a missing firmware itself */ }
+})();
 $('updInst').onclick = async () => {
   if (!up) return;
   let parts, m;
