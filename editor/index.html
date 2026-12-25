@@ -14,6 +14,7 @@
     <button class="tab" data-tab="files">IR &amp; NAM</button>
     <button class="tab" data-tab="settings">Settings</button>
     <button class="tab" data-tab="firmware">Firmware &amp; Backup</button>
+    <a class="tab-link" href="manual.html" target="_blank" rel="noopener">Manual</a>
   </nav>
   <div class="conn">
     <span id="connState" class="chip off">Not connected</span>
@@ -50,6 +51,7 @@
           Needs Chrome, Edge or Brave (WebMIDI with SysEx).</p>
         <div class="actions"><button id="offConnect" class="primary">Connect</button>
           <button id="offDemo" title="try the editor with a simulated device - nothing is sent to a real one">Try the demo</button></div>
+        <p class="muted small"><b>Original Mooer firmware on your GE150?</b> Open <b>Firmware &amp; Backup</b> to install OpenGE150 first (<a href="guide.html">guide</a>).</p>
         <p class="muted small">The pages <b>IR &amp; NAM</b> and <b>Firmware &amp; Backup</b> work without a connection (library, update mode).</p>
       </div>
     </section>
@@ -81,14 +83,17 @@
         </div>
         <div class="muted small">Click a block to edit it. Gate, amp, EQ and pedal switch live on the device; the cab switch applies to all presets.</div>
       </div>
+      <div class="card"><div id="knobs" class="knobs"></div></div>
       <div class="card" id="panel-gate" hidden>
         <div class="head"><h3>Noise Gate</h3><span id="gateLed" class="led">open</span><label class="sw"><input type="checkbox" id="gateOn"><span></span></label></div>
         <div id="gateParams" class="sliders"></div>
+        <p class="hint">The threshold is the <b>Gate</b> knob above. Release and depth have no knob on the device.</p>
       </div>
       <div class="card" id="panel-amp">
         <div class="head"><h3>Amp (NAM)</h3><label class="sw"><input type="checkbox" id="ampOn"><span></span></label><h3 class="eqh">EQ</h3><label class="sw"><input type="checkbox" id="eqOn"><span></span></label></div>
         <label class="row">Model <select id="model"></select></label>
         <div id="ampParams" class="sliders"></div>
+        <p class="hint">Gain, Bass, Mid, Treb and Volume are the knobs above. Presence has no knob on the device.</p>
       </div>
       <div class="card" id="panel-cab" hidden>
         <div class="head"><h3>Cab simulation</h3><label class="sw"><input type="checkbox" id="cabOn"><span></span></label></div>
@@ -99,7 +104,7 @@
       <div class="card" id="panel-pedal" hidden>
         <div class="head"><h3>Pedal</h3><label class="sw"><input type="checkbox" id="pedalOn"><span></span></label></div>
         <label class="row">Pedal controls <select id="pedalTgt"><option value="0">Output level</option><option value="1">Input level</option></select></label>
-        <p class="hint">Volume pedal. Press it fully once so the range calibrates itself. <button id="pedalReset">Reset calibration</button> <b id="pedalVal"></b></p>
+        <p class="hint">Volume pedal. On/off and target belong to the preset, use Save to keep them. Move the pedal through its full range once; the calibration applies to all presets and is remembered. <button id="pedalReset">Reset calibration</button> <b id="pedalVal"></b></p>
       </div>
     </section>
 
@@ -107,7 +112,7 @@
     <section class="page" id="page-files" hidden>
       <div class="card" id="lib">
   <h2>Library</h2>
-  <p class="hint">The device ships without models. Build your pack here and upload it to the device. The list is stored in this browser.</p>
+  <p class="hint">The firmware contains one demo model and one demo cab IR. Build your own pack here and upload it; it replaces the demo. The list is stored in this browser.</p>
   <div class="actions">
     <button id="addNam">Add model (.nam)</button>
     <button id="addIr">Add IR (.wav)</button>
@@ -149,6 +154,7 @@
     <div class="head"><h3>MIDI send program change</h3><label class="sw"><input type="checkbox" id="midiSend"><span></span></label></div>
     <div class="head"><h3>MIDI receive program change</h3><label class="sw"><input type="checkbox" id="midiRecv"><span></span></label></div>
     <div class="head"><h3>MIDI control change (knobs, switches)</h3><label class="sw"><input type="checkbox" id="midiCc"><span></span></label></div>
+    <p class="hint"><a href="midi.html" target="_blank" rel="noopener">MIDI list</a>: all program and control changes.</p>
     <div class="head"><h3>Large preset view on the display</h3><label class="sw"><input type="checkbox" id="bigDisplay"><span></span></label></div>
   </div>
   <div class="actions"><button id="setStore" class="primary">Store settings in device</button><span class="hint">Settings changed here are lost at power-off until stored (the same applies to the presets).</span></div></div>
@@ -156,9 +162,46 @@
 
     <!-- ================================================ Firmware & Backup -->
     <section class="page" id="page-firmware" hidden>
+      <div class="card" id="upd">
+  <h2>Install OpenGE150 / update mode <small id="updInfo"></small></h2>
+  <p class="hint">For the first installation on an original GE150, for repair, and for going back to the original Mooer firmware. Put the device into update mode first: switch it off, hold <b>both foot switches</b>, switch it on while holding them. Then connect here (Chrome or Edge, USB cable on the USB-B port). The bootloader itself is never touched, so the device can always be put back into update mode. It accepts <b>one flash per power-up</b>: before the next one, switch off and start update mode again.</p>
+  <div class="actions">
+    <button id="updConnect" class="primary">Connect update mode</button>
+    <span id="updState" class="chip off">Not connected</span>
+  </div>
+  <h3>Install OpenGE150 (both chips)</h3>
+  <p class="hint">Writes the UI (GD32) and DSP (RT1052) firmware in one go. Nothing to download, both images come with this page and are checked before anything is erased. <a href="guide.html" target="_blank" rel="noopener">Step-by-step guide</a></p>
+  <div class="actions">
+    <button id="updInst" class="primary" disabled>Install OpenGE150</button>
+    <progress id="updInstProg" value="0" max="1" hidden></progress><span id="updInstText"></span>
+  </div>
+  <h3>UI chip only</h3>
+  <p class="hint">Only if the DSP already runs OpenGE150.</p>
+  <div class="actions">
+    <button id="updGd" disabled>Flash GD32 firmware (.bin) …</button>
+    <progress id="updGdProg" value="0" max="1" hidden></progress><span id="updGdText"></span>
+    <input type="file" id="fileUpdGd" accept=".bin,application/octet-stream" hidden>
+  </div>
+  <h3>Back to the original</h3>
+  <p class="hint">Get <b>GE150_V1.3.8</b> (Win or Mac, both work on any computer) from the <a href="https://www.mooeraudio.com/companyfile/GE150-Downloads-146.html" target="_blank" rel="noopener">Mooer website</a> and choose the <b>.zip as it is</b> (the <code>.exe</code>, <code>.dmg</code> or <code>.mr</code> from it also works). It is not included here, only read in your browser and never uploaded.</p>
+  <div class="actions">
+    <label><input type="checkbox" id="updRt" checked> Also restore the DSP part (RT1052). This removes OpenGE150's DSP firmware and the model pack; needed for a working original device. Without it only the UI firmware is restored.</label>
+  </div>
+  <div class="actions">
+    <button id="updMr" disabled>Choose Mooer download and restore original …</button>
+    <progress id="updMrProg" value="0" max="1" hidden></progress><span id="updMrText"></span>
+    <input type="file" id="fileUpdMr" accept=".zip,.exe,.dmg,.mr" hidden>
+  </div></div>
+      <div class="card" id="extract">
+  <h2>Extract the original firmware (.mr)</h2>
+  <p class="hint">Optional: restoring (above) accepts the Mooer download directly. This saves the bare firmware package from it, e.g. as a backup or for command line tools. Choose the <code>.zip</code>, <code>.exe</code> or <code>.dmg</code> from the <a href="https://www.mooeraudio.com/companyfile/GE150-Downloads-146.html" target="_blank" rel="noopener">Mooer website</a>. No device needed; the file stays on your computer.</p>
+  <div class="actions">
+    <button id="exPick">Choose Mooer download and extract …</button>
+    <input type="file" id="fileEx" accept=".zip,.exe,.dmg,.mr" hidden><span id="exText"></span>
+  </div></div>
       <div class="card" id="fwGd">
   <h2>UI firmware (GD32) over USB <small id="fwGdInfo"></small></h2>
-  <p class="hint">Install new firmware for the display chip without update mode. The image is first stored in a staging area in the GD32 flash and verified (CRC, vector table). Only then a small routine in RAM copies it into place and the device restarts (a few seconds). The bootloader is never touched, so update mode (below) always remains as a rescue. Do not switch the device off meanwhile.</p>
+  <p class="hint">Only for devices that already run OpenGE150 (v0.16 or newer). Current image: <a href="firmware/opengd32.bin" download>opengd32.bin</a>. Install new firmware for the display chip without update mode. The image is first stored in a staging area in the GD32 flash and verified (CRC, vector table). Only then a small routine in RAM copies it into place and the device restarts (a few seconds). The bootloader is never touched, so update mode (above) always remains as a rescue. Do not switch the device off meanwhile.</p>
   <div class="actions">
     <button id="fwGdPick">Choose GD32 image and install …</button>
     <input type="file" id="fileFwGd" accept=".bin,application/octet-stream" hidden>
@@ -166,7 +209,7 @@
   </div></div>
       <div class="card" id="fw">
   <h2>RT firmware <small id="fwInfo"></small></h2>
-  <p class="hint">Install new firmware for the DSP chip (i.MX RT1052) over USB. The image is first loaded into a staging area and checked by the device (CRC, boot header, vectors), and only then installed. Audio drops out for about a second, then the DSP restarts. Do not switch the device off meanwhile.</p>
+  <p class="hint">Only for devices that already run OpenGE150 on both chips; on an original GE150 use "Install OpenGE150" above. Current image: <a href="firmware/openrt.bin" download>openrt.bin</a> (DSP v0.1 or older cannot take it over USB, use "Install OpenGE150" once). Install new firmware for the DSP chip (i.MX RT1052) over USB. The image is first loaded into a staging area and checked by the device (CRC, boot header, vectors), and only then installed. Audio drops out for about a second, then the DSP restarts. Do not switch the device off meanwhile.</p>
   <div class="actions">
     <button id="fwPick">Choose image and install …</button>
     <input type="file" id="fileFw" accept=".bin,application/octet-stream" hidden>
@@ -181,27 +224,6 @@
           <input type="file" id="filePresets" accept=".json,application/json" hidden>
         </div>
       </div>
-      <div class="card" id="upd">
-  <h2>Firmware update mode <small id="updInfo"></small></h2>
-  <p class="hint">For the UI chip (GD32) and for going back to the original Mooer firmware. Put the device into update mode first: switch it off, hold <b>both foot switches</b>, switch it on while holding them. Then connect here (Chrome or Edge, USB cable on the USB-B port). The bootloader itself is never touched, so the device can always be put back into update mode.</p>
-  <div class="actions">
-    <button id="updConnect" class="primary">Connect update mode</button>
-    <span id="updState" class="chip off">Not connected</span>
-  </div>
-  <div class="actions">
-    <button id="updGd" disabled>Flash GD32 firmware (.bin) …</button>
-    <input type="file" id="fileUpdGd" accept=".bin,application/octet-stream" hidden>
-  </div>
-  <h3>Back to the original</h3>
-  <p class="hint">Bring your own copy of the original Mooer firmware package (<code>MOOER_GE150.mr</code>, part of Mooer's official updater). It is not included here. The file is only read in your browser.</p>
-  <div class="actions">
-    <label><input type="checkbox" id="updRt"> Also restore the DSP part (RT1052). This removes OpenGE150's DSP firmware and the model pack; without it only the UI firmware is restored.</label>
-  </div>
-  <div class="actions">
-    <button id="updMr" disabled>Restore original firmware (.mr) …</button>
-    <input type="file" id="fileUpdMr" hidden>
-    <progress id="updProg" value="0" max="1" hidden></progress><span id="updText"></span>
-  </div></div>
     </section>
   </main>
 </div>
@@ -228,6 +250,15 @@
     <div class="dlg-buttons"><button id="aboutClose" class="primary">Close</button></div>
   </div>
 </div>
+<dialog id="ask" class="dialog ask" aria-labelledby="askTitle">
+  <form method="dialog" id="askForm">
+    <h3 id="askTitle"></h3>
+    <div id="askText"></div>
+    <input id="askInput" type="text" autocomplete="off" aria-labelledby="askTitle">
+    <p id="askWarn" class="ask-warn"></p>
+    <div class="dlg-buttons"><button type="button" id="askCancel">Cancel</button><button type="submit" id="askOk" class="primary">OK</button></div>
+  </form>
+</dialog>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

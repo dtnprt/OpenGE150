@@ -420,7 +420,9 @@ static uint32_t master_val = 100;
 static uint32_t rt_ok;
 static uint32_t hs_tries;
 static uint32_t mat_busy_until, master_raw;   /* Poti/Pedal einfrieren, solange eine Matrix-Taste gedrueckt ist */
-static uint32_t ped_mode, ped_min = 4095, ped_max, ped_val = 4095, ped_raw;
+static uint32_t ped_mode;            /* je Preset (rsv[0] Bit 2): Pedal an */
+static uint32_t ped_min = 4095, ped_max, ped_val = 4095, ped_raw;     /* Kalibrierung min/max ist global und wird gespeichert */
+static uint32_t ped_cal_ms, ped_edit;                                 /* Zeitpunkt der letzten ungespeicherten Kalibrieraenderung; Pedal im Menue geaendert */
 static uint8_t m_in, m_out, m_fl, m_load = 255;
 static uint8_t rt_vmaj, rt_vmin, rt_ver_ok;                            /* RT-Firmware-Version (Rahmen E8) */    /* Pegel vom RT: 0..127 = -60..0 dBFS; flags 1 Gate offen, 2 Clip, 4 Modell, 8 Paket */
 static uint32_t m_ms;                /* Zeitpunkt des letzten Pegelrahmens */
@@ -429,13 +431,14 @@ static uint32_t m_ms;                /* Zeitpunkt des letzten Pegelrahmens */
 #define N_PRESETS 32
 typedef struct { char name[16]; uint8_t amp_on, model, cab_on, ir, ns_on, a[6], g[3], rsv[2]; } Preset;
 typedef struct { uint32_t magic, seq, crc; uint8_t cur, midi_ch, flags, rsv; } PStoreHdr;
+typedef struct { uint32_t magic; uint16_t min, max; uint32_t crc; } PCal;   /* hinter den Presets; fehlt in Staenden vor v0.23 */
 _Static_assert(sizeof(Preset) == 32, "Preset is 32 bytes");
 _Static_assert(sizeof(PStoreHdr) == 16, "Header is 16 bytes");
 
 static Preset presets[N_PRESETS];
 static uint32_t cur_preset, preset_dirty, midi_ch;
 #define FW_VMAJOR 0u                  /* GD32-Firmware-Version: einzige Stelle (Splash, Menue, Ping, SysEx) */
-#define FW_VMINOR 22u
+#define FW_VMINOR 23u
 #define SF_NO_SEND 1u                 /* set_flags: Bit gesetzt = Funktion AUS (Standard 0 = alles an) */
 #define SF_NO_RECV 2u
 #define SF_NO_CC   4u
@@ -620,10 +623,28 @@ static void draw_load(void) {                                       /* Chip-Symb
     char b[6], *o = b; o = apl(o, m_load); *o++ = '%'; *o = 0;
     text_px(279, 220, b, WHITE, BLACK, 1, slen(b));
 }
+/* Pedal in der Mitte der Statuszeile: Symbol, Ziel (IN/OUT), Balken, Prozent; grau mit "Off", wenn das Preset das Pedal nicht nutzt */
+static uint32_t st_ped;                                              /* 1 = die Statuszeile zeigt gerade das Pedal (keine Meldung) */
+static void draw_ped(uint32_t full) {
+    NOT_DBG();
+    if (!st_ped) return;
+    if (full) {
+        const uint16_t c = ped_mode ? GREEN : GREY;
+        rect(76, 233, 18, 2, c); rect(83, 229, 4, 4, c);             /* Bodenplatte, Gelenk */
+        for (uint32_t k = 0; k < 18; k++) rect(76 + k, 229 - k / 3, 1, 3, c);   /* schraege Trittflaeche */
+        text_px(100, 220, !ped_mode ? "Off" : (ped_tgt ? "IN" : "OUT"), ped_mode ? WHITE : GREY, BLACK, 1, 3);
+    }
+    if (!ped_mode) return;
+    const uint32_t pc = ped_val * 100u / 4095u, w = ped_val * 64u / 4095u;
+    rect(130, 224, w, 8, GREEN); rect(130 + w, 224, 64 - w, 8, C_OFF);
+    char b[6], *o = b; o = apl(o, pc); *o++ = '%'; *o = 0;
+    text_px(200, 220, b, WHITE, BLACK, 1, 4);                        /* feste Breite: ueberschreibt alte Ziffern */
+}
 static void draw_status(void) {
     NOT_DBG();
     char b[40], *o = b;
     uint16_t col = GREEN;
+    uint32_t ped = 0;
     if (msg_until && (int32_t)(msg_until - g_ms) > 0) {
         o = ap(o, msg_txt); col = msg_col;
     } else if (!rt_ok) {
@@ -631,8 +652,7 @@ static void draw_status(void) {
     } else if (!(m_fl & 4u)) {
         o = ap(o, (m_fl & 8u) ? "Model invalid" : "No model: bypass"); col = RED;
     } else {
-        col = GREY;
-        if (ped_mode) { o = ap(o, "Pedal "); o = apl(o, ped_val * 100u / 4095u); o = ap(o, "%"); }
+        ped = 1;                                                    /* nichts zu melden: Pedalanzeige */
     }
     *o = 0;
     rect(4, 220, 312, 16, BLACK);
@@ -641,7 +661,8 @@ static void draw_status(void) {
     rect(10, 224, 1, 8, GREEN); rect(11, 223, 1, 10, GREEN); rect(12, 222, 1, 12, GREEN); rect(13, 221, 1, 14, GREEN);
     draw_vol();
     draw_load();
-    text_px(190 - slen(b) * 4, 220, b, col, BLACK, 1, slen(b));
+    st_ped = ped;
+    if (ped) draw_ped(1); else text_px(190 - slen(b) * 4, 220, b, col, BLACK, 1, slen(b));
 }
 
 static uint32_t big_force;                                           /* 1 = Grossanzeige komplett neu zeichnen */
@@ -926,12 +947,14 @@ static void tun_service(void) {
 
 /* ---- Settings-Menue (SYSTEM) ---- */
 #define N_SET 10
+static const uint8_t stm_ord[N_SET] = {4, 5, 6, 0, 1, 2, 3, 7, 9, 8};   /* Reihenfolge der Zeilen: Pedal zuerst */
 static void stm_draw(void) {
     char b[41], *o;
-    static const char *const lbl[N_SET] = { "MIDI channel", "MIDI send PC", "MIDI receive PC", "MIDI CC", "Pedal", "Pedal controls", "Recalibrate pedal", "Cab simulation", "Debug view", "Tuner" };
+    static const char *const lbl[N_SET] = { "MIDI channel", "MIDI send PC", "MIDI receive PC", "MIDI CC", "Pedal (this preset)", "Pedal controls", "Recalibrate pedal", "Cab simulation", "Debug view", "Tuner" };
     o = b; o = ap(o, "SETTINGS"); *o = 0; line(0, b, GREEN);
-    for (uint32_t i = 0; i < N_SET; i++) {
-        o = b; *o++ = (i == stm_sel) ? '>' : ' '; *o++ = ' '; o = ap(o, lbl[i]);
+    for (uint32_t r = 0; r < N_SET; r++) {
+        const uint32_t i = stm_ord[r];
+        o = b; *o++ = (r == stm_sel) ? '>' : ' '; *o++ = ' '; o = ap(o, lbl[i]);
         while (o < b + 22) *o++ = ' ';
         if (i == 0) { if (midi_ch >= 16) o = ap(o, "Omni"); else o = apn(o, midi_ch + 1, 2); }
         else if (i == 1) o = ap(o, (set_flags & SF_NO_SEND) ? "Off" : "On");
@@ -942,7 +965,7 @@ static void stm_draw(void) {
         else if (i == 7) o = ap(o, blk[B_CAB].on ? "On" : "Off");
         else o = ap(o, "press");
         *o = 0;
-        line(2 + i, b, i == stm_sel ? CYAN : WHITE);
+        line(2 + r, b, r == stm_sel ? CYAN : WHITE);
     }
     line(13, "Top: change   Bottom: select/back", GREY);
     o = b; o = ap(o, "GD32 v"); o = apl(o, FW_VMAJOR); *o++ = '.'; o = apl(o, FW_VMINOR); o = ap(o, "   RT ");
@@ -953,16 +976,18 @@ static void stm_open(void) { stm = 1; fill_rect(0, 0, 320, 240, BLACK); stm_draw
 static void stm_close(void) {
     stm = 0; dbg = 0;
     if (set_changed) { set_changed = 0; int r = presets_commit(); show_msg(r == 0 ? "Settings saved" : "Save failed", r == 0 ? GREEN : RED); }
+    if (ped_edit && preset_dirty) show_msg("SAVE to keep it", WHITE);   /* Pedal gehoert zum Preset: erst SAVE speichert es */
+    ped_edit = 0;
     d_in = d_out = d_fl = 255; draw_all();
 }
 static void stm_change(int steps, uint32_t press) {
-    switch (stm_sel) {
+    switch (stm_ord[stm_sel]) {
     case 0: { int32_t c = ((int32_t)midi_ch + steps) % 17; if (c < 0) c += 17; midi_ch = (uint32_t)c; set_changed = 1; break; }
     case 1: if (steps || press) { set_flags ^= SF_NO_SEND; set_changed = 1; } break;
     case 2: if (steps || press) { set_flags ^= SF_NO_RECV; set_changed = 1; } break;
     case 3: if (steps || press) { set_flags ^= SF_NO_CC; set_changed = 1; } break;
-    case 4: if (steps || press) ped_set_mode(!ped_mode); break;
-    case 5: if (steps || press) { ped_tgt ^= 1u; send_frame(0xFB, 0x87, ped_tgt); mark_dirty(); } break;
+    case 4: if (steps || press) { ped_set_mode(!ped_mode); mark_dirty(); ped_edit = 1; } break;
+    case 5: if (steps || press) { ped_edit = 1; ped_tgt ^= 1u; send_frame(0xFB, 0x87, ped_tgt); mark_dirty(); } break;
     case 6: if (press) ped_reset(); break;
     case 7: if (steps || press) { blk[B_CAB].on ^= 1u; cab_sync(); send_type(B_CAB); leds_update(); } break;
     case 9: if (press) { stm = 0; tun_open(); return; } break;
@@ -1052,7 +1077,10 @@ static uint32_t rt_transact(const uint8_t *req, uint32_t n, uint8_t *rep, uint32
 #define FMC_CR   REG32(0x40022010u)
 #define FMC_AR   REG32(0x40022014u)
 #define PSTORE_MAGIC 0x5350474Fu /* 'OGPS' */
+#define PCAL_MAGIC 0x4C414350u   /* 'PCAL' */
+#define PED_SPAN 400u            /* kleinster gueltiger Regelweg (ADC-Schritte) */
 #define PAGE_SZ 2048u
+_Static_assert(sizeof(PStoreHdr) + N_PRESETS * sizeof(Preset) + sizeof(PCal) <= PAGE_SZ, "store fits one page");
 
 static uint32_t crc32_buf(const uint8_t *p, uint32_t n) {
     uint32_t c = 0xFFFFFFFFu;
@@ -1115,6 +1143,9 @@ static int pstore_valid(uint32_t k) {
     return h->magic == PSTORE_MAGIC && h->crc == crc32_buf((const uint8_t *)(h + 1), sizeof presets);
 }
 
+static const PCal *pcal_page(uint32_t k) { return (const PCal *)(store_base + k * PAGE_SZ + sizeof(PStoreHdr) + sizeof presets); }
+static int pcal_ok(const PCal *c) { return c->magic == PCAL_MAGIC && c->crc == crc32_buf((const uint8_t *)c, 8) && c->max <= 4095u && c->max >= c->min + PED_SPAN; }
+
 static void presets_init(void) {
     uint32_t kb = *(volatile uint16_t *)0x1FFFF7E0u;          /* Flashgroesse in KB */
     store_base = (kb >= 256 && kb <= 1024) ? 0x08000000u + kb * 1024u - 2u * PAGE_SZ : 0;
@@ -1132,27 +1163,51 @@ static void presets_init(void) {
         midi_ch = h->midi_ch <= 16 ? h->midi_ch : 0;      /* 0..15 = Kanal 1..16, 16 = Omni */
         set_flags = h->flags & 31u;
         store_seq = h->seq;
+        const PCal *c = pcal_page((uint32_t)best);
+        if (pcal_ok(c)) { ped_min = c->min; ped_max = c->max; }
     } else {
         for (uint32_t i = 0; i < N_PRESETS; i++) preset_defaults(i, &presets[i]);
         cur_preset = 0; midi_ch = 0; set_flags = 0; store_seq = 0;
     }
 }
 
-/* 0 = ok, 1 = kein Flash fuer Presets, 2 = Schreibfehler */
-static int presets_commit(void) {
+/* cal_only: nur die Pedal-Kalibrierung erneuern; Presets und Einstellungen bleiben, wie sie im Flash stehen (nichts Ungespeichertes mitnehmen).
+ * 0 = ok, 1 = kein Flash fuer Presets, 2 = Schreibfehler */
+static int store_write(uint32_t cal_only) {
     if (!store_base) return 1;
-    static uint8_t buf[sizeof(PStoreHdr) + sizeof presets];
+    static uint8_t buf[sizeof(PStoreHdr) + sizeof presets + sizeof(PCal)] __attribute__((aligned(4)));
     PStoreHdr *h = (PStoreHdr *)buf;
     Preset *dst = (Preset *)(h + 1);
-    for (uint32_t i = 0; i < N_PRESETS; i++) dst[i] = presets[i];
-    h->magic = PSTORE_MAGIC; h->seq = store_seq + 1; h->cur = (uint8_t)cur_preset; h->midi_ch = (uint8_t)midi_ch; h->flags = (uint8_t)set_flags; h->rsv = 0;
+    PCal *cal = (PCal *)(dst + N_PRESETS);
+    const uint32_t old = store_seq & 1u;
+    if (cal_only && pstore_valid(old) && pstore_page(old)->seq == store_seq) {
+        const uint8_t *src = (const uint8_t *)pstore_page(old);
+        for (uint32_t i = 0; i < sizeof(PStoreHdr) + sizeof presets; i++) buf[i] = src[i];
+    } else {
+        for (uint32_t i = 0; i < N_PRESETS; i++) dst[i] = presets[i];
+        h->magic = PSTORE_MAGIC; h->cur = (uint8_t)cur_preset; h->midi_ch = (uint8_t)midi_ch; h->flags = (uint8_t)set_flags; h->rsv = 0;
+    }
+    h->seq = store_seq + 1;
     h->crc = crc32_buf((const uint8_t *)dst, sizeof presets);
+    const uint32_t cok = ped_max >= ped_min + PED_SPAN;
+    cal->magic = cok ? PCAL_MAGIC : 0xFFFFFFFFu; cal->min = (uint16_t)ped_min; cal->max = (uint16_t)ped_max;
+    cal->crc = crc32_buf((const uint8_t *)cal, 8);
     const uint32_t k = h->seq & 1u, a = store_base + k * PAGE_SZ;
     if (fl_erase(a) || fl_prog(a, buf, sizeof buf)) return 2;
     if (!pstore_valid(k) || pstore_page(k)->seq != h->seq) return 2;
     store_seq = h->seq;
+    ped_cal_ms = 0;
     return 0;
 }
+static int presets_commit(void) { return store_write(0); }
+
+/* Pedalwert 0..4095 aus dem ADC-Rohwert; ohne gueltige Kalibrierung voll offen */
+static uint32_t ped_calc(void) {
+    if (!ped_mode || ped_max < ped_min + PED_SPAN) return 4095u;
+    const uint32_t v = ped_raw < ped_min ? ped_min : (ped_raw > ped_max ? ped_max : ped_raw);
+    return (v - ped_min) * 4095u / (ped_max - ped_min);
+}
+static void ped_sync(void) { ped_val = ped_calc(); send_frame(0xFB, 0x80, ped_val); }   /* nach Preset-Wechsel, Ein/Aus, RT-Neustart */
 
 static void preset_to_blk(const Preset *p) {
     blk[B_AMP].on = p->amp_on ? 1 : 0; blk[B_AMP].type = p->model;
@@ -1160,6 +1215,7 @@ static void preset_to_blk(const Preset *p) {
     blk[B_CAB].on = (set_flags & SF_NO_CAB) ? 0 : 1; blk[B_CAB].type = p->ir;   /* Cab an/aus ist global */
     blk[B_NS].on = p->ns_on ? 1 : 0;
     ped_tgt = (p->rsv[0] >> 1) & 1u;
+    ped_mode = (p->rsv[0] >> 2) & 1u;
     cab_r = p->rsv[1];
     blk[B_EQ].on = (p->rsv[0] & 1u) ? 0 : 1;                    /* rsv[0] = EQ aus (0 = an, auch fuer aeltere Speicherstaende) */
     for (uint32_t j = 0; j < 3; j++) blk[B_NS].p[j] = p->g[j] > 100 ? 100 : p->g[j];
@@ -1169,7 +1225,7 @@ static void blk_to_preset(Preset *p) {
     for (uint32_t j = 0; j < 6; j++) p->a[j] = (uint8_t)blk[B_AMP].p[j];
     p->cab_on = blk[B_CAB].on; p->ir = blk[B_CAB].type;
     p->ns_on = blk[B_NS].on;
-    p->rsv[0] = (uint8_t)((blk[B_EQ].on ? 0u : 1u) | (ped_tgt << 1));
+    p->rsv[0] = (uint8_t)((blk[B_EQ].on ? 0u : 1u) | (ped_tgt << 1) | (ped_mode << 2));
     p->rsv[1] = (uint8_t)cab_r;
     for (uint32_t j = 0; j < 3; j++) p->g[j] = (uint8_t)blk[B_NS].p[j];
 }
@@ -1177,6 +1233,7 @@ static void blk_to_preset(Preset *p) {
 static void mark_dirty(void) { preset_dirty = 1; draw_preset(); }
 
 static void preset_send_all(void) {
+    ped_sync();                                                     /* zuerst: sonst waere der neue Patch kurz zu laut */
     send_frame(0xFB, 0x87, ped_tgt);
     send_cab_r();
     send_type(B_AMP);
@@ -1195,7 +1252,7 @@ static void preset_select(uint32_t i) {
     if (cab_r > n_cab) cab_r = 0;
     preset_dirty = 0;
     if (rt_ok) preset_send_all();
-    draw_preset(); draw_amp(); draw_amp_params(); draw_gate(); draw_cab();
+    draw_preset(); draw_amp(); draw_amp_params(); draw_gate(); draw_cab(); draw_status();
     leds_update();
 }
 
@@ -1482,8 +1539,8 @@ static void midi_poll(void) {
     }
 }
 static void ped_set_mode(uint32_t m) {
-    ped_mode = m;
-    if (!m) { ped_val = 4095; send_frame(0xFB, 0x80, 4095); } else { ped_reset(); }
+    ped_mode = m ? 1u : 0u;                                         /* die Kalibrierung bleibt erhalten */
+    ped_sync();
     draw_status();
 }
 
@@ -1530,7 +1587,7 @@ static uint8_t sx_sset(uint32_t id, uint32_t v) {
     }
 }
 
-static uint32_t sx_last_ms;
+static uint32_t sx_last_ms, sx_rt_ms;       /* letzter SysEx-Befehl; letzter durchgereichter RT-Rahmen (Upload) */
 static void sysex_service(void) {
     static uint8_t in[400], raw[320], rep[320], out[400];
     int n = usb_sysex_get(in, sizeof in);
@@ -1554,7 +1611,7 @@ static void sysex_service(void) {
     } else if (in[4] == 0x11 && n >= 9) {
         uint32_t v = ((uint32_t)in[6] << 7) | in[7];
         uint8_t st = 0;
-        if (in[5] == 0) ped_set_mode(v ? 1 : 0); else if (in[5] == 1) ped_reset(); else st = 1;
+        if (in[5] == 0) { ped_set_mode(v ? 1 : 0); mark_dirty(); } else if (in[5] == 1) ped_reset(); else st = 1;
         sx_reply(0x51, &st, 1);
     } else if (in[4] == 0x04 && n >= 7) {                       /* PGET idx -> 44 + 30 Bytes */
         uint8_t d[32], k = 0;
@@ -1564,7 +1621,7 @@ static void sysex_service(void) {
             d[k++] = p->amp_on; d[k++] = p->model; d[k++] = p->cab_on; d[k++] = p->ir; d[k++] = p->ns_on;
             for (uint32_t c = 0; c < 6; c++) d[k++] = p->a[c];
             for (uint32_t c = 0; c < 3; c++) d[k++] = p->g[c];
-            d[k++] = p->rsv[0] & 3u; d[k++] = p->rsv[1] & 0x7Fu;                 /* bit0 EQ aus, bit1 Pedal-Ziel Eingang; CAB R */
+            d[k++] = p->rsv[0] & 7u; d[k++] = p->rsv[1] & 0x7Fu;                 /* bit0 EQ aus, bit1 Pedal-Ziel Eingang, bit2 Pedal an; CAB R */
         }
         sx_reply(0x44, d, k);
     } else if (in[4] == 0x12 && n >= 37) {                      /* PSET idx + 30 Bytes -> 52 status */
@@ -1576,7 +1633,7 @@ static void sysex_service(void) {
             p->amp_on = s[16] & 1u; p->model = s[17]; p->cab_on = s[18] & 1u; p->ir = s[19]; p->ns_on = s[20] & 1u;
             for (uint32_t c = 0; c < 6; c++) p->a[c] = s[21 + c] > 100 ? 100 : s[21 + c];
             for (uint32_t c = 0; c < 3; c++) p->g[c] = s[27 + c] > 100 ? 100 : s[27 + c];
-            if (n >= 39) { p->rsv[0] = s[30] & 3u; p->rsv[1] = s[31] & 0x7Fu; }     /* optional: EQ aus / Pedal-Ziel, CAB R */
+            if (n >= 39) { p->rsv[0] = s[30] & 7u; p->rsv[1] = s[31] & 0x7Fu; }     /* optional: EQ aus / Pedal-Ziel, CAB R */
             if (in[5] == cur_preset) preset_select(cur_preset);
             st = 0;
         }
@@ -1604,6 +1661,7 @@ static void sysex_service(void) {
     } else if (in[4] == 0x20 && in[n - 1] == 0xF7) {
         uint32_t rl = dec7(&in[5], (uint32_t)n - 6u, raw);
         uint32_t al = rt_transact(raw, rl, rep, sizeof rep, 1500);
+        sx_rt_ms = g_ms;
         if (rl >= 2 && (raw[1] == 0x13 || raw[1] == 0x11)) names_dirty = 1;       /* Paket geaendert -> Namen neu holen */
         out[0] = 0xF0; out[1] = 0x7D; out[2] = 'O'; out[3] = 'G';
         uint32_t o = 5;
@@ -1758,6 +1816,7 @@ int main(void) {
             if (hs_tries == 0xFFFFu) {
                 delay_ms(20);
                 send_all();
+                ped_sync();                                          /* send_all setzt das Pedal auf voll */
                 rt_ok = 1;
                 hs_tries = 0;
                 draw_status();
@@ -1977,13 +2036,16 @@ int main(void) {
             /* Pedal (ADC-Kanal 11 = PC1, noch zu verifizieren): automatische Kalibrierung ueber min/max */
             ped_raw = adc_read(11);
             if (ped_mode) {
-                if (ped_raw < ped_min) ped_min = ped_raw;
-                if (ped_raw > ped_max) ped_max = ped_raw;
-                uint32_t span = ped_max > ped_min ? ped_max - ped_min : 0;
-                uint32_t pv = span >= 400u ? (ped_raw - ped_min) * 4095u / span : 4095u;
-                uint32_t dd = pv > ped_val ? pv - ped_val : ped_val - pv;
-                if (dd >= 24u) { ped_val = pv; send_frame(0xFB, 0x80, pv); draw_status(); draw_vol_ovl(1); }
+                /* erst ab 16 Schritten ausserhalb neu lernen: ADC-Rauschen an den Anschlaegen soll keinen Flash-Schreibzugriff ausloesen */
+                if (ped_max < ped_min) { ped_min = ped_max = ped_raw; }
+                else if (ped_raw + 16u < ped_min || ped_raw > ped_max + 16u) {
+                    if (ped_raw < ped_min) ped_min = ped_raw; else ped_max = ped_raw;
+                    ped_cal_ms = g_ms | 1u;
+                }
+                const uint32_t pv = ped_calc(), dd = pv > ped_val ? pv - ped_val : ped_val - pv;
+                if (dd >= 24u || (pv != ped_val && (pv == 0 || pv == 4095u))) { ped_val = pv; send_frame(0xFB, 0x80, pv); draw_ped(0); draw_vol_ovl(1); }
             }
+            if (ped_cal_ms && ped_max >= ped_min + PED_SPAN && (uint32_t)(g_ms - ped_cal_ms) > 3000u) { ped_cal_ms = 0; (void)store_write(1); }
         }
         if (msg_until && (int32_t)(g_ms - msg_until) > 0) { msg_until = 0; draw_status(); }
         if (ovl_until && (int32_t)(g_ms - ovl_until) > 0) { ovl_until = 0; if (BIG_ON() && !(dbg || stm || brw || ned)) rect(60, 222, 200, 16, BLACK); }
@@ -2004,8 +2066,8 @@ int main(void) {
             }
             meters_draw(0);
         }
-        /* Namen aus dem Paket holen, wenn der RT bereit ist und kein Editor-Verkehr laeuft */
-        if (names_dirty && rt_ok && (uint32_t)(g_ms - sx_last_ms) > 400u) {
+        /* Namen aus dem Paket holen, wenn der RT bereit ist und kein Upload laeuft (die Statusabfragen des Editors alle 100 ms zaehlen nicht) */
+        if (names_dirty && rt_ok && (uint32_t)(g_ms - sx_rt_ms) > 400u) {
             names_dirty = 0;
             names_fetch();
             draw_amp(); draw_cab(); draw_amp_params();

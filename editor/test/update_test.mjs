@@ -1,6 +1,6 @@
 // Prueft den GD32-Flasher gegen ein simuliertes Update-Modus-Geraet (Rahmenformat identisch zu re/tools/update_protocol.py).
 import { readFileSync, existsSync } from 'node:fs';
-import { buildFrame, crc16x, checkGd32Image, HidUpdater, flashGd32, parseMr, restoreOriginal, START_BLOCK, BLOCK } from '../js/update.js';
+import { buildFrame, crc16x, checkGd32Image, HidUpdater, flashGd32, parseMr, restoreOriginal, buildInstall, installOpen, START_BLOCK, BLOCK } from '../js/update.js';
 let fails = 0;
 const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 
@@ -61,6 +61,26 @@ if (existsSync(mrPath)) {
   ok(Buffer.compare(Buffer.from(writtenRt.get(0)), Buffer.from(pkg.parts[1].data.subarray(0, 512))) === 0 && writtenRt.has(1518), 'RT-Block 0 byteidentisch, Bloecke ab 0');
 }
 let bad2 = false; try { parseMr(new Uint8Array(1000)); } catch { bad2 = true; } ok(bad2, 'Datei ohne Mooer-Signatur abgelehnt');
+// Erstinstallation (GD32 + RT) mit den Dateien aus editor/firmware/
+const F = (n) => new Uint8Array(readFileSync(new URL('../firmware/' + n, import.meta.url)));
+if (existsSync(new URL('../firmware/manifest.json', import.meta.url))) {
+  const manifest = JSON.parse(Buffer.from(F('manifest.json')).toString()), fw = { manifest, gd32: F(manifest.gd32.file), rt: F(manifest.rt.file) };
+  written.clear(); writtenRt.clear(); erased = 0; finished = false;
+  const parts = await buildInstall(fw);
+  ok(erased === 0, 'Install: Pruefung schreibt nichts');
+  await installOpen(new HidUpdater(new FakeHid()), parts);
+  ok(lastMask === 3 && erased === 1 && finished, 'Install: Maske 3, eine Sitzung, Abschluss');
+  const join = (m, s) => Buffer.concat(Array.from({ length: m.size }, (_, i) => Buffer.from(m.get(s + i))));
+  const same = (got, file) => { const w = readFileSync(new URL(file, import.meta.url)); return got.subarray(0, w.length).equals(w) && got.subarray(w.length).every((b) => b === 0xff) && got.length - w.length < 512; };
+  ok(same(join(writtenRt, 0), '../../firmware/build/ge150_nam_test.bin'), 'Install: RT byteidentisch zum gebauten Image');
+  ok(same(join(written, START_BLOCK), '../../firmware_gd32/build/ge150_gd32_padded.bin'), 'Install: GD32 byteidentisch zum gebauten Image');
+  const rejects = async (f) => { try { await buildInstall(f); return false; } catch { return true; } };
+  const flip = (a, i) => { const c = a.slice(); c[i] ^= 1; return c; };
+  ok(await rejects({ ...fw, rt: flip(fw.rt, 999) }), 'Install: beschaedigtes RT-Image abgelehnt');
+  ok(await rejects({ ...fw, gd32: flip(fw.gd32, 999) }), 'Install: beschaedigtes GD32-Image abgelehnt');
+  const badHdr = flip(fw.rt, 0x1004), sum = Buffer.from(await crypto.subtle.digest('SHA-256', badHdr)).toString('hex');
+  ok(await rejects({ manifest: { ...manifest, rt: { ...manifest.rt, sha256: sum } }, gd32: fw.gd32, rt: badHdr }), 'Install: falscher Boot-Header trotz passender Pruefsumme abgelehnt');
+} else console.log('uebersprungen: Install-Test (editor/firmware fehlt)');
 // Schutz
 const bad1 = new Uint8Array(0x1000); ok(checkGd32Image(bad1) !== null, 'leeres Image abgelehnt (SP/Reset)');
 const rt = new Uint8Array(0x4000); rt.set([0x46, 0x43, 0x46, 0x42]); ok(checkGd32Image(rt) !== null, 'RT-Image abgelehnt');

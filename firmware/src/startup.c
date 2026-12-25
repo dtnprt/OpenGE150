@@ -7,11 +7,6 @@ extern uint32_t __bss_start, __bss_end, __ramfunc_start, __ramfunc_end, __ramfun
 extern uint32_t __vector_table;
 int main(void);
 
-/* Stock boot header: FCB (QSPI NOR, 4 MB), IVT -> 0x60002000, BootData, DCD (SEMC SDRAM 32 MB) */
-__asm__(".section .boot_hdr,\"a\"\n"
-        ".incbin \"src/boot_header_stock.bin\"\n"
-        ".text\n");
-
 void Default_Handler(void) { for (;;) { } }
 void HardFault_Handler(void) __attribute__((weak, alias("Default_Handler")));
 void SAI1_IRQHandler(void)   __attribute__((weak, alias("Default_Handler")));

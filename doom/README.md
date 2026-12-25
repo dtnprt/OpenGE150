@@ -6,7 +6,7 @@ WAD: Freedoom (BSD) nur für PC-Tests; Freedoom1 hat 28 MB und passt nicht in de
 ## Stand 2026-12-14
 - PC-Test läuft: `dg_host_ppm.c` + doomgeneric-Quellen (ohne allegro/sdl/xlib/win/emscripten/soso/linuxvt/i_cdmus/gusconf/icon),
   `gcc -O1 -w -DNORMALUNIX -DLINUX -D_DEFAULT_SOURCE`, `-iwad freedoom1.wad -warp 1 1` rendert E1M1 korrekt.
-- Gerät: SDRAM (32 MB @0x80000000) ist durch die DCD im stock-Boot-Header schon initialisiert.
+- Gerät: SDRAM (32 MB @0x80000000) wird seit RT v0.2 nicht mehr initialisiert (eigener Boot-Header ohne DCD); der Port muss es im C-Code starten.
 
 - WAD vom Nutzer: Shareware-DOOM1.WAD (4 196 020 Bytes) liegt in `data/doom/doom1.wad` (privat). `make_doomwad.py` kürzt sie auf
   E1M1 ohne Ton/Musik/Demos (Lumpnamen bleiben, Inhalt leer) -> `data/doom/doom1_e1m1.wad`, 2 553 232 Bytes, läuft auf dem PC-Test.

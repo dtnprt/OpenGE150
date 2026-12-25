@@ -172,7 +172,7 @@ def cmd_fwupdate(d, path):
         sys.exit(1)
     st, _ = d.rt(0x14, struct.pack('<II', len(data), want))
     if st:
-        sys.exit('Der RT lehnt das Image ab (%s)' % {-5: 'Laenge', -6: 'CRC', -7: 'Boot-Header weicht vom laufenden ab', -8: 'Vektortabelle'}.get(st, st))
+        sys.exit('Der RT lehnt das Image ab (%s)' % {-5: 'Laenge', -6: 'CRC', -7: 'Boot-Header weicht vom laufenden ab, einmal ueber den Update-Modus installieren', -8: 'Vektortabelle'}.get(st, st))
     print('Installation laeuft, der RT startet neu ...')
     time.sleep(3)
     for _ in range(40):

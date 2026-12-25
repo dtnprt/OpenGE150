@@ -82,7 +82,7 @@ await g.setSetting(SET.TUNER, 0); cf = await g.settings(); ok(cf.view === 0 && c
 await g.setSetting(SET.STORE, 0);
 const pp = await g.presetGet(3);
 ok(pp.name === 'P3' && !pp.eqOff && !pp.pedalIn && pp.cabR === 0 && pp.amp[5] === 80, 'PGET: Standardpreset inkl. Zusatzfelder');
-await g.presetSet(3, { ...pp, eqOff: true, pedalIn: true, cabR: 4 });
+await g.presetSet(3, { ...pp, eqOff: true, pedalIn: true, pedalOn: true, cabR: 4 });
 const p2 = await g.presetGet(3);
-ok(p2.eqOff && p2.pedalIn && p2.cabR === 4 && p2.name === 'P3', 'PSET/PGET: EQ aus, Pedal-Ziel Eingang, CAB R roundtrip');
+ok(p2.eqOff && p2.pedalIn && p2.pedalOn && !pp.pedalOn && p2.cabR === 4 && p2.name === 'P3', 'PSET/PGET: EQ aus, Pedal-Ziel Eingang, CAB R roundtrip');
 process.exit(fails ? 1 : 0);

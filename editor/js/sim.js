@@ -9,6 +9,7 @@ export const flash = mem.subarray(PACK_ADDR, 0x100000);          // Benutzerbere
 export let installed = 0;
 export const dev = { amp: { on: 1, type: 0, p: [50, 50, 50, 50, 50, 80] }, cab: { on: 1, type: 0 }, ns: { on: 0, p: [40, 35, 60] }, names: ['A', 'B'], irs: ['IR1'] };
 const HDR = [0xf0, 0x7d, 0x4f, 0x47];
+const ascii = (t) => [...String(t)].map((c) => c.charCodeAt(0) & 0x7f);      // no Buffer: this also runs in the browser
 const reply = (cmd, data = []) => Uint8Array.from([...HDR, cmd, ...data, 0xf7]);
 function rtHandle(f) {
   const cmd = f[1], n = f[2] | (f[3] << 8), p = f.subarray(4, 4 + n);
@@ -63,7 +64,7 @@ function gdCfg(cmd, d) {
     else if (id !== 10) st = 1;
     return reply(0x57, [st]);
   }
-  if (cmd === 0x04) { const p = presetMem[d[0]]; return reply(0x44, [...new TextEncoder().encode(p.name), ...p.core, p.rsv[0], p.rsv[1]]); }
+  if (cmd === 0x04) { const p = presetMem[d[0]]; return reply(0x44, [...ascii(p.name), ...p.core, p.rsv[0], p.rsv[1]]); }
   if (cmd === 0x12) { const i = d[0], body = [...d.subarray(1)]; presetMem[i] = { name: String.fromCharCode(...body.slice(0, 16)), core: body.slice(16, 30), rsv: body.length >= 32 ? [body[30], body[31]] : [0, 0] }; return reply(0x52, [0]); }
   return null;
 }
@@ -74,7 +75,7 @@ function gd32(msg) {
     const w = (v) => [v >> 7, v & 127];
     return reply(0x42, [1, 80, 100, 1 | 4 | 8, dev.amp.on, dev.amp.type, dev.cab.on, dev.cab.type, dev.ns.on, 2, 1, 100, 0, 31, 127, ...dev.amp.p.flatMap(w), ...dev.ns.p.flatMap(w)]);
   }
-  if (cmd === 0x03) return reply(0x43, [...new TextEncoder().encode(d[0] === 0 ? dev.names[d[1]] : dev.irs[d[1]])]);
+  if (cmd === 0x03) return reply(0x43, [...ascii(d[0] === 0 ? dev.names[d[1]] : dev.irs[d[1]])]);
   if (cmd === 0x10) {
     const [b, par, hi, lo] = d, v = (hi << 7) | lo, t = b === 2 ? dev.amp : b === 3 ? dev.cab : dev.ns;
     if (par === 0) t.on = v; else if (par === 1) t.type = v; else t.p[par - 2] = v;
@@ -95,6 +96,6 @@ export function simAccess() {
 }
 
 /** Demo-Modus: Anzeigenamen und Version des simulierten Geraets setzen. */
-export function simSetup({ version = [0, 21], models = ['Demo Clean', 'Demo Crunch'], irs = ['Demo Cab 1', 'Demo Cab 2'] } = {}) {
+export function simSetup({ version = [0, 23], models = ['Demo Clean', 'Demo Crunch'], irs = ['Demo Cab 1', 'Demo Cab 2'] } = {}) {
   gdVer = version; dev.names = models; dev.irs = irs; cfg.nCab = irs.length;
 }

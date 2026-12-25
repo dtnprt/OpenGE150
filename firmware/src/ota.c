@@ -84,7 +84,7 @@ int ota_handle(const uint8_t *f, int n, uint8_t *reply)
         break;
     case 0x13:
         bridge_reload_profiles();
-        body[0] = (uint8_t)profiles_init(); body[1] = (uint8_t)profiles_model_count(); body[2] = (uint8_t)profiles_ir_count(); bl = 3; break;
+        (void)profiles_init(); body[0] = (uint8_t)profiles_user_status(); body[1] = (uint8_t)profiles_model_count(); body[2] = (uint8_t)profiles_ir_count(); bl = 3; break;
     case 0x14: {                                   /* INSTALL: len u32, crc32 u32 */
         if (len != 8) { body[0] = (uint8_t)-3; break; }
         const uint32_t il = rd32(p), ic = rd32(p + 4);

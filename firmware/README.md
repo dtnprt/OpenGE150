@@ -5,7 +5,7 @@ Ziel dieses Schritts: Der Audioweg funktioniert, Taktung und Pins stimmen, Debug
 Danach kommt NAM A2-Lite in `audio_process()`.
 
 ## Was die Firmware macht
-- Übernimmt den **Original-Boot-Header** (FCB/IVT/DCD, erste 8 KB) unverändert → gleiches Flash-Setup, SDRAM wird initialisiert
+- Eigener **Boot-Header** (`src/boot_header.c`: FCB/IVT, erste 8 KB) → gleiches Flash-Setup wie das Original, kein DCD, SDRAM bleibt aus
 - Schaltet die Watchdogs ab und taktet wie das Original: **600 MHz** (DCDC 1,25 V, PLL1 1200 MHz / 2), IPG 150 MHz
 - Audio-PLL 722,5344 MHz → SAI1-MCLK 11,2896 MHz (= 256 × 44,1 kHz)
 - **SAI1 als Master** (I²S, 2 × 32 Bit, 44,1 kHz), **SAI2 als Slave** – Registerwerte 1:1 wie das Original
@@ -79,12 +79,12 @@ make DEFS=-DCPU_600MHZ=0  # ROM-Takt beibehalten (falls 600 MHz Probleme macht)
 ## Speicherlayout
 | Bereich | Inhalt |
 |---|---|
-| 0x60000000 | Original-Boot-Header (8 KB) |
+| 0x60000000 | eigener Boot-Header (8 KB) |
 | 0x60002000 | Vektortabelle, Code |
 | ITCM 0x00000000 (128 KB) | `.ramfunc` – Audio-ISR/DSP |
 | DTCM 0x20000000 (128 KB) | Daten, Stack |
 | OCRAM 0x20200000 (256 KB) | `.ocram` – große Puffer |
-| SDRAM 0x80000000 (32 MB) | `.sdram` – z. B. IRs, Modellgewichte |
+| SDRAM 0x80000000 (32 MB) | nicht initialisiert, bei Bedarf im C-Code starten (Boot-Header dafür nicht ändern) |
 
 ## Getestet
 - Build mit arm-none-eabi-gcc 13.2, 11 KB Image

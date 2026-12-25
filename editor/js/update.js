@@ -1,4 +1,4 @@
-// GD32-Firmware ueber den Update-Modus (USB-HID, 0483:5703) - Port von re/tools/update_protocol.py.
+// GD32- und RT1052-Firmware ueber den Update-Modus (USB-HID, 0483:5703) - Port von re/tools/update_protocol.py.
 // Der Update-Modus ist der eingebaute Bootloader des Geraets (beide Fusstaster beim Einschalten halten);
 // er beruehrt nur den Anwendungsbereich ab 0x08004000, sich selbst nie.
 export const HID_FILTER = { vendorId: 0x0483, productId: 0x5703 };
@@ -139,11 +139,11 @@ async function flashParts(up, parts, progress) {
   await up.send(Uint8Array.of(0x00, 0x00));
   const hs = await up.recv(3000);
   const name = new TextDecoder().decode(hs.subarray(1, 33)).split('\0')[0];
-  if (hs[0] !== 1 || !name.startsWith('MOOER_GE150')) throw new UpdateError(`Unexpected device (${name || hex(hs)})`);
+  if (hs[0] !== 1 || name !== 'MOOER_GE150') throw new UpdateError(`Unexpected device (${name || hex(hs)})`);
   const mask = parts.reduce((m, p) => m | (p.cmd === 4 ? 1 : 2), 0);
   progress('Erasing (can take a while)', 0);
   await up.send(Uint8Array.of(0x02, mask, 0, 0, 0));
-  const r3 = await up.recv(60000);
+  const r3 = await up.recv(120000);
   if (r3.length !== 2 || r3[0] !== 3 || r3[1] !== 1) throw new UpdateError('Unexpected answer to the erase step: ' + hex(r3));
   const total = parts.reduce((n, p) => n + p.data.length / BLOCK, 0);
   let done = 0;
@@ -171,6 +171,33 @@ export async function flashGd32(up, img, progress = () => {}) {
   data.set(img);
   return flashParts(up, [{ name: 'GD32', cmd: 4, startBlock: START_BLOCK, data }], progress);
 }
+
+// ---- Erstinstallation: GD32 + RT1052 in einer Sitzung ----
+const sha256 = async (d) => hex(new Uint8Array(await crypto.subtle.digest('SHA-256', d)));
+const padBlock = (img) => { const d = new Uint8Array(Math.ceil(img.length / BLOCK) * BLOCK).fill(0xff); d.set(img); return d; };
+
+/** Plausibilitaet eines RT1052-Images (Boot-Header + Vektortabelle). Liefert eine Fehlermeldung oder null. */
+export function checkRtImage(img) {
+  if (img.length < 0x2100 || img.length > 0x80000) return 'unexpected size';
+  const dv = new DataView(img.buffer, img.byteOffset, img.byteLength), w = (o) => dv.getUint32(o, true), sp = w(0x2000), rv = w(0x2004);
+  if (w(0) !== 0x42464346 || w(0x1000) !== 0x412000d1 || w(0x1004) !== 0x60002000 || w(0x1014) !== 0x60001000) return 'boot header is implausible';
+  if (sp < 0x20000000 || sp > 0x20080000 || !(rv & 1) || (rv & ~1) < 0x60002000 || (rv & ~1) >= 0x60000000 + img.length) return 'vector table is implausible';
+  return null;
+}
+/** Prueft alles und liefert die Teile fuer installOpen(). Schreibt nichts. fw = { manifest, gd32, rt } (editor/firmware/) */
+export async function buildInstall({ manifest: m, gd32, rt }) {
+  for (const [name, img, e, check] of [['GD32', gd32, m.gd32, checkGd32Image], ['RT1052', rt, m.rt, checkRtImage]]) {
+    if (img.length !== e.size || await sha256(img) !== e.sha256) throw new UpdateError(`OpenGE150 ${name} image is damaged or incomplete. Reload the page and try again.`);
+    const bad = check(img);
+    if (bad) throw new UpdateError(`${name} image: ${bad}`);
+  }
+  return [
+    { name: 'GD32 (UI)', cmd: 4, startBlock: START_BLOCK, data: padBlock(gd32) },
+    { name: 'RT1052 (DSP)', cmd: 6, startBlock: 0, data: padBlock(rt) },
+  ];
+}
+/** Beide Chips schreiben; parts aus buildInstall(). */
+export const installOpen = (up, parts, progress = () => {}) => flashParts(up, parts, progress);
 
 /** Originalfirmware zurueckspielen: parts aus parseMr(); withRt = auch den DSP-Teil. */
 export async function restoreOriginal(up, pkg, withRt, progress = () => {}) {

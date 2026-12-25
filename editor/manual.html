@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenGE150 - manual</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><b>Open</b>GE150 <small>manual</small></div>
+  <div class="conn"><a href="guide.html">Installation guide</a> <a href="midi.html">MIDI list</a> <a href="./">Open the editor</a></div>
+</header>
+<main class="content"><div class="page">
+  <p class="hint">For UI firmware v0.23 and DSP firmware v0.3.</p>
+  <div class="card">
+    <h2>Quick reference</h2>
+    <table class="midi">
+      <tr><th>Control</th><th>Action</th><th>Function</th></tr>
+      <tr><td>Left foot switch</td><td>press</td><td>Previous preset</td></tr>
+      <tr><td>Left foot switch</td><td>hold for about 1 second</td><td>Tuner</td></tr>
+      <tr><td>Right foot switch</td><td>press</td><td>Next preset</td></tr>
+      <tr><td>Top knob</td><td>turn</td><td>Change the selected value</td></tr>
+      <tr><td>Top knob</td><td>press</td><td>Open the list of models or IRs</td></tr>
+      <tr><td>Bottom knob</td><td>turn</td><td>Select a field (white frame)</td></tr>
+      <tr><td>Bottom knob</td><td>press</td><td>Switch the selected block on or off</td></tr>
+      <tr><td>MASTER knob</td><td>turn</td><td>Overall volume, for all presets</td></tr>
+      <tr><td>SAVE</td><td>press</td><td>Edit the preset name and save the preset</td></tr>
+      <tr><td>PLAY</td><td>press</td><td>Noise gate on or off</td></tr>
+      <tr><td>TAP</td><td>press</td><td>Next cab IR</td></tr>
+      <tr><td>RHYTHM</td><td>press</td><td>Previous cab IR</td></tr>
+      <tr><td>EXP</td><td>press</td><td>Large preset view on or off</td></tr>
+      <tr><td>SYSTEM</td><td>press</td><td>Open or close the settings</td></tr>
+      <tr><td>Expression pedal</td><td>move</td><td>Volume, if switched on for this preset</td></tr>
+      <tr><td>Both foot switches</td><td>hold while switching on</td><td>Update mode, for installing firmware</td></tr>
+    </table>
+  </div>
+  <div class="card">
+    <h2>The display</h2>
+    <div class="shots">
+      <figure><img src="img/main.png" width="640" height="480" alt="Main screen with preset name, six knobs, model, cab IRs and levels"><figcaption>Main screen</figcaption></figure>
+      <figure><img src="img/big.png" width="640" height="480" alt="Large preset number and name"><figcaption>Large preset view (EXP)</figcaption></figure>
+    </div>
+    <ul>
+      <li><b>Top:</b> number and name of the preset.</li>
+      <li><b>Knobs:</b> Gain, Gate (threshold), Bass, Mid, Treb and Volume (level of this preset). Grey means that the block is off.</li>
+      <li><b>NAM, CAB L, CAB R:</b> amp model and cabinet IRs for the left and right output.</li>
+      <li><b>IN, OUT:</b> levels. Red means too loud.</li>
+      <li><b>Bottom line:</b> MASTER volume, expression pedal (OUT, IN or Off) and DSP load.</li>
+      <li>The lights AMP, CAB, NS and EQ show which blocks are on.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h2>Change a sound</h2>
+    <ol>
+      <li>Turn the <b>bottom knob</b> to select a field. The order is NAM, CAB L, CAB R, Gain, Gate, Bass, Mid, Treb, Volume.</li>
+      <li>Turn the <b>top knob</b> to change it. Turning fast makes bigger steps.</li>
+      <li>Press the <b>bottom knob</b> to switch the block of this field:</li>
+    </ol>
+    <table class="midi">
+      <tr><th>Selected field</th><th>Press switches</th></tr>
+      <tr><td>NAM, Gain</td><td>Amp model</td></tr>
+      <tr><td>Gate</td><td>Noise gate</td></tr>
+      <tr><td>Bass, Mid, Treb</td><td>EQ (all three together)</td></tr>
+      <tr><td>CAB L</td><td>Cab simulation, for all presets</td></tr>
+      <tr><td>CAB R</td><td>Own IR for the right side, or the same as left</td></tr>
+      <tr><td>Volume</td><td>Nothing</td></tr>
+    </table>
+    <p>To pick a model or IR from a list, press the <b>top knob</b>. Turn it to select and press it again to load. Press the bottom knob to cancel. With CAB L or CAB R selected the list shows IRs, otherwise models.</p>
+    <p class="hint">In the large preset view, turning a knob shows the main screen for 4 seconds. The first press of the bottom knob only shows it.</p>
+  </div>
+  <div class="card">
+    <h2>Save a preset</h2>
+    <div class="shots">
+      <figure><img src="img/name.png" width="640" height="480" alt="Name editor with 16 characters"><figcaption>Name editor (SAVE)</figcaption></figure>
+    </div>
+    <ol>
+      <li>Press <b>SAVE</b>. The name editor opens.</li>
+      <li>Change the name if you like: the top knob selects the character, the bottom knob moves the cursor.</li>
+      <li>Press <b>SAVE</b> again, or the top knob, to save. Press the bottom knob to cancel.</li>
+    </ol>
+    <p><b>Changes are lost when you change the preset or switch off without saving.</b> There are 32 presets. Each one stores the model, both IRs, all knobs, amp, gate and EQ on/off, and the expression pedal on/off and target.</p>
+  </div>
+  <div class="card">
+    <h2>Expression pedal</h2>
+    <ol>
+      <li>Press <b>SYSTEM</b>. The first line is <b>Pedal (this preset)</b>. Turn the top knob to switch it on.</li>
+      <li><b>Pedal controls</b> selects what it changes: <b>Output</b> is a volume pedal, <b>Input</b> changes the level before the amp and therefore the distortion.</li>
+      <li>Press SYSTEM to close the settings and move the pedal once through its full range. The device learns the range and remembers it.</li>
+      <li>Press <b>SAVE</b> twice to keep the pedal in this preset.</li>
+    </ol>
+    <p class="hint">If the range is wrong, use "Recalibrate pedal" in the settings: select it, press the top knob and move the pedal through its full range again.</p>
+  </div>
+  <div class="card">
+    <h2>Tuner</h2>
+    <p>Hold the <b>left foot switch</b> for about a second. The output is muted while the tuner is on. Any key, knob or foot switch ends it.</p>
+  </div>
+  <div class="card">
+    <h2>Settings (SYSTEM)</h2>
+    <div class="shots">
+      <figure><img src="img/settings.png" width="640" height="480" alt="Settings menu"><figcaption>Settings</figcaption></figure>
+    </div>
+    <p>The bottom knob selects a line, the top knob changes it. For lines with "press", press the top knob. Press SYSTEM or the bottom knob to close; the settings are stored then.</p>
+    <table class="midi">
+      <tr><th>Line</th><th>Function</th></tr>
+      <tr><td>Pedal (this preset)</td><td>Expression pedal on or off. Part of the preset, use SAVE.</td></tr>
+      <tr><td>Pedal controls</td><td>Output or Input. Part of the preset, use SAVE.</td></tr>
+      <tr><td>Recalibrate pedal</td><td>Learn the pedal range again</td></tr>
+      <tr><td>MIDI channel</td><td>1 to 16 or Omni</td></tr>
+      <tr><td>MIDI send PC</td><td>Send a program change when a foot switch changes the preset</td></tr>
+      <tr><td>MIDI receive PC</td><td>Change the preset by program change</td></tr>
+      <tr><td>MIDI CC</td><td>Send and receive control changes</td></tr>
+      <tr><td>Cab simulation</td><td>On or off for all presets, for example off with a real guitar cabinet</td></tr>
+      <tr><td>Tuner</td><td>Open the tuner</td></tr>
+      <tr><td>Debug view</td><td>Technical values for troubleshooting. SYSTEM goes back.</td></tr>
+    </table>
+    <p>The bottom line shows the versions of both firmwares. All MIDI messages are in the <a href="midi.html">MIDI list</a>.</p>
+  </div>
+  <div class="card">
+    <h2>Your own models and IRs</h2>
+    <p>The device starts with one demo model and one demo IR. Load your own with the <a href="./">editor</a> in Chrome or Edge: connect the <b>USB-B</b> port, click Connect, open "IR &amp; NAM", add files and click "Upload to device". Up to 16 models and 16 IRs fit on the device.</p>
+    <p class="hint">The Micro-USB port has no function with OpenGE150.</p>
+  </div>
+</div></main>
+</body>
+</html>

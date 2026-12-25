@@ -3,7 +3,9 @@ import { parseNam, NamError } from './nam.js';
 import { readWav, prepareIr, WavError } from './wav.js';
 import { buildPack, MAX_PROFILES, PACK_ADDR, USER_END } from './pack.js';
 import * as t3k from './tone3000.js';
-import { HID_FILTER, HidUpdater, flashGd32, parseMr, restoreOriginal } from './update.js';
+import { HID_FILTER, HidUpdater, flashGd32, parseMr, restoreOriginal, buildInstall, installOpen } from './update.js';
+import { extractMr } from './extract.js';
+import { ask } from './dialog.js';
 
 const $ = (id) => document.getElementById(id);
 const dev = new Ge150();
@@ -47,7 +49,7 @@ function renderLib() {
       if (a === 'del') arr.splice(i, 1);
       if (a === 'up' && i > 0) [arr[i - 1], arr[i]] = [arr[i], arr[i - 1]];
       if (a === 'down' && i < arr.length - 1) [arr[i + 1], arr[i]] = [arr[i], arr[i + 1]];
-      if (a === 'ren') { const nn = prompt('Neuer Name (max. 39 Zeichen)', arr[i].name); if (nn) arr[i].name = nn.slice(0, 39); }
+      if (a === 'ren') return ask({ title: kind === 'models' ? 'Rename model' : 'Rename IR', text: 'Up to 39 characters.', ok: 'Rename', input: { value: arr[i].name, max: 39 } }).then((nn) => { if (nn?.trim()) { arr[i].name = nn.trim(); saveLib(); renderLib(); } });
       saveLib(); renderLib();
     };
     return li;
@@ -96,25 +98,64 @@ async function loadDemo() {
 }
 
 // ---------- Settings display ----------
-const AMP = [['Gain', (v) => `${((v / 100 - 0.5) * 40).toFixed(0)} dB`], ['Bass', (v) => `${((v / 100 - 0.5) * 24).toFixed(0)} dB`], ['Mid', (v) => `${((v / 100 - 0.5) * 24).toFixed(0)} dB`],
-  ['Treble', (v) => `${((v / 100 - 0.5) * 24).toFixed(0)} dB`], ['Presence', (v) => `${((v / 100 - 0.5) * 24).toFixed(0)} dB`], ['Master', (v) => `${(-36 + v * 0.36).toFixed(0)} dB`]];
-const GATE = [['Threshold', (v) => `${(-80 + 0.6 * v).toFixed(0)} dB`], ['Release', (v) => `${(20 + 4.8 * v).toFixed(0)} ms`], ['Depth', (v) => `${(10 + 0.7 * v).toFixed(0)} dB`]];
+const dB = (v, lo, span) => `${lo + Math.floor((v * span) / 100)}dB`;
+// The six knobs of the device display: same order, names and values (GD32 main.c: knob_lbl, draw_knob_ex)
+const KNOBS = [
+  { id: 'a0', blk: BLK.AMP, par: 0, label: 'Gain', sw: 'ampOn', fmt: String, tip: (v) => `${((v / 100 - 0.5) * 40).toFixed(1)} dB` },
+  { id: 'g0', blk: BLK.NS, par: 0, label: 'Gate', sw: 'gateOn', fmt: (v) => dB(v, -80, 60), tip: () => 'Noise gate threshold' },
+  ...['Bass', 'Mid', 'Treb'].map((label, i) => ({ id: `a${i + 1}`, blk: BLK.AMP, par: i + 1, label, sw: 'eqOn', fmt: String, tip: (v) => `${((v / 100 - 0.5) * 24).toFixed(1)} dB` })),
+  { id: 'a5', blk: BLK.AMP, par: 5, label: 'Volume', sw: null, fmt: (v) => dB(v, -36, 36), tip: () => 'Level of this preset' },
+];
+// Stored in the preset, but without a knob on the device
+const EXTRA_AMP = [{ id: 'a4', blk: BLK.AMP, par: 4, label: 'Presence', fmt: (v) => `${((v / 100 - 0.5) * 24).toFixed(0)} dB` }];
+const EXTRA_GATE = [{ id: 'g1', blk: BLK.NS, par: 1, label: 'Release', fmt: (v) => `${(20 + 4.8 * v).toFixed(0)} ms` }, { id: 'g2', blk: BLK.NS, par: 2, label: 'Depth', fmt: (v) => `${(10 + 0.7 * v).toFixed(0)} dB` }];
+const ctl = {};                                                       // id -> {show(v)}
 
-function sliders(host, defs, blk, key) {
-  host.replaceChildren();
-  defs.forEach(([label, fmt], j) => {
-    const id = `${key}${j}`, div = document.createElement('div');
-    div.className = 'sl';
-    div.innerHTML = `<span>${label}</span><input type="range" min="0" max="100" value="50" id="${id}"><output id="${id}o"></output>`;
-    host.append(div);
-    const inp = div.querySelector('input'), out = div.querySelector('output');
-    const upd = () => { out.textContent = fmt(+inp.value); };
-    let timer = null;
-    inp.addEventListener('input', () => { upd(); lastEdit[id] = Date.now(); clearTimeout(timer); timer = setTimeout(() => dev.set(blk, 2 + j, +inp.value).catch(fail), 30); });
-    upd();
-  });
+function bindControl(c, inp, show) {
+  let timer = null;
+  const edit = () => { show(+inp.value); lastEdit[c.id] = Date.now(); clearTimeout(timer); timer = setTimeout(() => dev.set(c.blk, 2 + c.par, +inp.value).catch(fail), 30); };
+  inp.addEventListener('input', edit);
+  ctl[c.id] = { show: (v) => { inp.value = v; show(v); } };
+  show(50);
+  return (v) => { v = Math.max(0, Math.min(100, Math.round(v))); if (v !== +inp.value) { inp.value = v; edit(); } };
 }
-const setSlider = (id, v) => { const el = $(id); if (el && Date.now() - (lastEdit[id] || 0) > 800) { el.value = v; el.dispatchEvent(new Event('x')); $(id + 'o').textContent = (id.startsWith('a') ? AMP : GATE)[+id.slice(-1)][1](v); } };
+
+function sliders(host, defs) {
+  host.replaceChildren();
+  for (const c of defs) {
+    const div = document.createElement('div');
+    div.className = 'sl';
+    div.innerHTML = `<span>${c.label}</span><input type="range" min="0" max="100" value="50" aria-label="${c.label}"><output></output>`;
+    host.append(div);
+    const out = div.querySelector('output');
+    bindControl(c, div.querySelector('input'), (v) => { out.textContent = c.fmt(v); });
+  }
+}
+
+/** Round knobs like on the display: drag up/down, mouse wheel, or arrow keys (a hidden range input takes the focus). */
+function knobs(host, defs) {
+  const ARC = 'M8.21 35.79A19.5 19.5 0 1 1 35.79 35.79';                // -135 .. +135 degrees
+  host.replaceChildren();
+  for (const c of defs) {
+    const div = document.createElement('div');
+    div.className = 'knob';
+    div.innerHTML = `<span class="kl">${c.label}</span><svg viewBox="0 0 44 44" aria-hidden="true"><path class="ring" d="${ARC}"/><path class="val" pathLength="100" d="${ARC}"/><circle class="disc" cx="22" cy="22" r="17.5"/><circle class="dot" cx="22" cy="9" r="2"/></svg><output></output><input type="range" min="0" max="100" value="50" aria-label="${c.label}">`;
+    host.append(div);
+    const inp = div.querySelector('input'), out = div.querySelector('output'), val = div.querySelector('.val'), dot = div.querySelector('.dot');
+    const turn = bindControl(c, inp, (v) => {
+      out.textContent = c.fmt(v); div.title = c.tip(v);
+      val.setAttribute('stroke-dasharray', `${v} 200`); dot.setAttribute('transform', `rotate(${-135 + 2.7 * v} 22 22)`);
+    });
+    let drag = null;
+    div.addEventListener('pointerdown', (e) => { if (e.button) return; e.preventDefault(); inp.focus(); div.setPointerCapture(e.pointerId); drag = { y: e.clientY, v: +inp.value }; });
+    div.addEventListener('pointermove', (e) => { if (drag) turn(drag.v + (drag.y - e.clientY) / 2); });
+    for (const ev of ['pointerup', 'pointercancel']) div.addEventListener(ev, () => { drag = null; });
+    div.addEventListener('wheel', (e) => { e.preventDefault(); if (e.deltaY) turn(+inp.value - Math.sign(e.deltaY)); }, { passive: false });
+    ctl[c.id].on = (on) => div.classList.toggle('dim', !on);
+  }
+}
+const setSlider = (id, v) => { if (Date.now() - (lastEdit[id] || 0) > 800) ctl[id]?.show(v); };
+const knobStates = () => { for (const c of KNOBS) ctl[c.id].on(!c.sw || $(c.sw).checked); };      // grey while the block is off, like on the device
 
 function bindToggle(id, blk) { $(id).addEventListener('change', () => { lastEdit[id] = Date.now(); dev.set(blk, 0, $(id).checked ? 1 : 0).catch(fail); }); }
 function setToggle(id, v) { if (Date.now() - (lastEdit[id] || 0) > 800) $(id).checked = v; }
@@ -172,7 +213,7 @@ function showStatus(s) {
   s.amp.forEach((v, j) => setSlider(`a${j}`, v)); s.gate.forEach((v, j) => setSlider(`g${j}`, v));
   if (Date.now() - (lastEdit.model || 0) > 800) $('model').value = String(s.ampType);
   if (Date.now() - (lastEdit.ir || 0) > 800) $('ir').value = String(s.cabType);
-  markCurrentPreset(); presetInfo(); showChain(s, null);
+  knobStates(); markCurrentPreset(); presetInfo(); showChain(s, null);
   $('pedalVal').textContent = s.pedalMode ? `${Math.round((s.pedal / 4095) * 100)} %` : '';
   const chip = $('connState');
   if (!s.rtOk) { chip.textContent = 'Device connected, DSP starting …'; chip.className = 'chip warn'; }
@@ -229,7 +270,7 @@ async function connect(access) {
     log(`connected, GD32 v${v.major}.${v.minor}`);
     $('btnConnect').textContent = 'Reconnect';
     $('connState').textContent = `Connected (GD32 v${v.major}.${v.minor})`; $('connState').className = 'chip on';
-    if (v.major === 0 && v.minor < 20) notice(`GD32 firmware v${v.major}.${v.minor}: tuner, device settings and per-preset extras need v0.20 or newer. Update it below ("UI firmware (GD32) over USB").`, 'info');
+    if (v.major === 0 && v.minor < 20) notice(`GD32 firmware v${v.major}.${v.minor}: tuner, device settings and per-preset extras need v0.20 or newer. Update it on this site ("UI firmware (GD32) over USB").`, 'info');
     namesKey = ''; showTab(curTab); renderLib(); poll(); loadPresets();
   } catch (e) { fail(e); $('connState').textContent = 'Not connected'; $('connState').className = 'chip off'; showTab(curTab); }
 }
@@ -241,7 +282,7 @@ async function startDemo() {
 }
 
 async function upload() {
-  if (!confirm('The pack on the device will be overwritten. Audio drops out briefly while uploading. Continue?')) return;
+  if (!await ask({ title: 'Upload to device?', text: ['The models and IRs on the device are replaced by this list.', 'Audio drops out briefly while uploading.'], ok: 'Upload' })) return;
   uploading = true; $('btnUpload').disabled = true; $('prog').hidden = false; notice('');
   try {
     const pack = currentPack();
@@ -256,7 +297,7 @@ async function updateFirmware(file) {
   const img = new Uint8Array(await file.arrayBuffer());
   const bad = Ge150.checkFirmware(img);
   if (bad) return notice('Image rejected: ' + bad);
-  if (!confirm(`RT firmware "${file.name}" (${(img.length / 1024).toFixed(1)} KB). Install it? Do not switch the device off meanwhile.`)) return;
+  if (!await ask({ title: 'Install DSP firmware?', text: `${file.name} (${(img.length / 1024).toFixed(1)} KB)`, warn: 'Do not switch the device off or unplug it meanwhile.', ok: 'Install' })) return;
   uploading = true; $('fwProg').hidden = false; notice('');
   try {
     await dev.updateFirmware(img, (phase, f) => { $('fwProg').value = f; $('fwText').textContent = phase; });
@@ -270,7 +311,7 @@ async function updateGd32(file) {
   const img = new Uint8Array(await file.arrayBuffer());
   const bad = Ge150.checkGd32Firmware(img);
   if (bad) return notice('Image rejected: ' + bad);
-  if (!confirm(`GD32 firmware "${file.name}" (${(img.length / 1024).toFixed(1)} KB). Install it? The device restarts. Do not switch it off meanwhile.`)) return;
+  if (!await ask({ title: 'Install UI firmware?', text: [`${file.name} (${(img.length / 1024).toFixed(1)} KB)`, 'The device restarts afterwards.'], warn: 'Do not switch the device off or unplug it meanwhile.', ok: 'Install' })) return;
   uploading = true; $('fwGdProg').hidden = false; notice('');
   try {
     const r = await dev.updateGd32(img, (phase, f) => { $('fwGdProg').value = f; $('fwGdText').textContent = phase; });
@@ -286,7 +327,7 @@ const hidOk = () => 'hid' in navigator;
 function updUi() {
   const c = !!up;
   $('updState').textContent = c ? 'Connected (update mode)' : 'Not connected'; $('updState').className = 'chip ' + (c ? 'on' : 'off');
-  $('updGd').disabled = !c; $('updMr').disabled = !c;
+  $('updInst').disabled = !c; $('updGd').disabled = !c; $('updMr').disabled = !c;
   $('updConnect').textContent = c ? 'Reconnect' : 'Connect update mode';
 }
 async function updConnect() {
@@ -301,34 +342,66 @@ async function updConnect() {
   } catch (e) { up = null; fail(e); }
   updUi();
 }
-async function updRun(job) {
-  $('updProg').hidden = false; $('updProg').value = 0; notice('');
-  $('updGd').disabled = $('updMr').disabled = $('updConnect').disabled = true;
+async function updRun(btn, job) {                                   // Fortschritt steht neben dem Knopf, der den Vorgang gestartet hat
+  const prog = $(btn + 'Prog'), text = $(btn + 'Text');
+  for (const b of ['updInst', 'updGd', 'updMr']) $(b + 'Text').textContent = '';
+  prog.hidden = false; prog.value = 0; notice('');
+  $('updInst').disabled = $('updGd').disabled = $('updMr').disabled = $('updConnect').disabled = true;
   try {
-    await job((phase, f) => { $('updProg').value = f; $('updText').textContent = phase; });
-    $('updText').textContent = 'Done. Switch the device off and on again.';
+    await job((phase, f) => { prog.value = f; text.textContent = phase; });
+    text.textContent = 'Done. Switch the device off and on again.';
     notice('Flashing finished. Switch the device off and on again (without holding the foot switches).', 'info');
-    up.close(); up = null;
-  } catch (e) { fail(e); $('updText').textContent = 'Failed - the device stays in update mode, just try again.'; }
-  $('updProg').hidden = true; $('updConnect').disabled = false; updUi();
+  } catch (e) { fail(e); text.textContent = 'Failed. Switch the device off, start update mode again (hold both foot switches), reconnect and retry.'; }
+  if (up) { up.close(); up = null; }                                // der Bootloader nimmt pro Einschalten nur eine Sitzung an
+  prog.hidden = true; $('updConnect').disabled = false; updUi();
 }
 $('updConnect').onclick = updConnect;
+// Extractor: .mr aus dem Mooer-Download speichern (braucht kein Geraet)
+$('exPick').onclick = () => $('fileEx').click();
+$('fileEx').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  notice(''); $('exText').textContent = 'Reading …';
+  try {
+    const { mr, version } = await extractMr(new Uint8Array(await f.arrayBuffer()));
+    const a = document.createElement('a'), url = URL.createObjectURL(new Blob([mr], { type: 'application/octet-stream' }));
+    a.href = url; a.download = `MOOER_GE150${version ? '_' + version : ''}.mr`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+    $('exText').textContent = version ? `Original firmware ${version}, checksum verified. Saved as ${a.download}.` : `Saved as ${a.download}. This is not a package we know (V1.3.7, V1.3.8), so it could not be verified.`;
+  } catch (err) { fail(err); $('exText').textContent = 'Failed'; }
+};
+async function loadOpenFw() {                                        // editor/firmware/, erzeugt von tools/make_webfw.py
+  const get = async (n) => { const r = await fetch('firmware/' + n, { cache: 'no-cache' }); if (!r.ok) throw new Error(`Could not load firmware/${n} from this site`); return r; };
+  const manifest = await (await get('manifest.json')).json();
+  const bin = async (n) => new Uint8Array(await (await get(n)).arrayBuffer());
+  return { manifest, gd32: await bin(manifest.gd32.file), rt: await bin(manifest.rt.file) };
+}
+$('updInst').onclick = async () => {
+  if (!up) return;
+  let parts, m;
+  try { const fw = await loadOpenFw(); m = fw.manifest; parts = await buildInstall(fw); } catch (err) { return fail(err); }
+  if (!up) return notice('The device was disconnected. Nothing was written.');
+  if (!await ask({ title: 'Install OpenGE150?', text: [`Writes both chips: UI v${m.gd32.version}, DSP v${m.rt.version}. This replaces the Mooer firmware and erases a loaded model pack.`, 'To go back later you need the firmware download from Mooer.'], warn: 'Do not switch the device off or unplug it meanwhile.', ok: 'Install' })) return;
+  if (!up) return notice('The device was disconnected. Nothing was written.');
+  updRun('updInst', (p) => installOpen(up, parts, p));
+};
 $('updGd').onclick = () => $('fileUpdGd').click();
 $('fileUpdGd').onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ''; if (!f || !up) return;
   const img = new Uint8Array(await f.arrayBuffer());
-  if (!confirm(`Flash GD32 firmware "${f.name}" (${(img.length / 1024).toFixed(1)} KB)? Do not switch the device off meanwhile.`)) return;
-  updRun((p) => flashGd32(up, img, p));
+  if (!await ask({ title: 'Flash UI firmware?', text: `${f.name} (${(img.length / 1024).toFixed(1)} KB)`, warn: 'Do not switch the device off or unplug it meanwhile.', ok: 'Flash' })) return;
+  if (!up) return notice('The device was disconnected. Nothing was written.');
+  updRun('updGd', (p) => flashGd32(up, img, p));
 };
 $('updMr').onclick = () => $('fileUpdMr').click();
 $('fileUpdMr').onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ''; if (!f || !up) return;
-  let pkg;
-  try { pkg = parseMr(new Uint8Array(await f.arrayBuffer())); } catch (err) { return fail(err); }
+  let pkg, version;
+  try { const x = await extractMr(new Uint8Array(await f.arrayBuffer())); version = x.version; pkg = parseMr(x.mr); } catch (err) { return fail(err); }
+  if (!up) return notice('The device was disconnected. Nothing was written.');
   const withRt = $('updRt').checked;
   const what = withRt ? 'the UI firmware AND the DSP firmware' : 'the UI firmware only';
-  if (!confirm(`Restore the original Mooer firmware (${what}) from "${f.name}"? ${withRt ? 'The OpenGE150 DSP firmware and your model pack will be removed. ' : ''}Do not switch the device off meanwhile.`)) return;
-  updRun((p) => restoreOriginal(up, pkg, withRt, p));
+  if (!await ask({ title: `Restore original Mooer firmware${version ? ' ' + version : ''}?`, text: [`Writes ${what} from ${f.name}.`, withRt && 'The OpenGE150 DSP firmware and your model pack will be removed.', !version && 'Careful: this is not a package we know (V1.3.7, V1.3.8). It may be modified or damaged.'], warn: 'Do not switch the device off or unplug it meanwhile.', ok: 'Restore' })) return;
+  if (!up) return notice('The device was disconnected. Nothing was written.');
+  updRun('updMr', (p) => restoreOriginal(up, pkg, withRt, p));
 };
 if (hidOk()) navigator.hid.addEventListener('disconnect', (e) => { if (upDev && e.device === upDev) { up = null; updUi(); } });
 updUi();
@@ -381,7 +454,7 @@ function renderPresets() {
     li.innerHTML = `<span class="num">${num}</span><span class="nm"></span><button data-a="ren" title="rename">&#9998;</button><button data-a="cap" title="store the current sound in this slot">&#10515;</button>`;
     li.querySelector('.nm').textContent = p.name || '';
     const rename = async () => {
-      const nn = prompt('Preset name (max. 16 characters)', presets[i].name);
+      const nn = await ask({ title: `Rename preset ${num}`, text: 'Up to 16 characters.', ok: 'Rename', input: { value: presets[i].name, max: 16 } });
       if (nn === null) return;
       try { presets[i] = { ...presets[i], name: nn.slice(0, 16) }; await dev.presetSet(i, presets[i]); uncommitted = true; presetInfo(); renderPresets(); } catch (e) { fail(e); }
     };
@@ -437,8 +510,7 @@ async function importPresets(file) {
 }
 
 // ---------- Start ----------
-sliders($('ampParams'), AMP, BLK.AMP, 'a'); sliders($('gateParams'), GATE, BLK.NS, 'g');
-// Sliders-IDs: a0..a5 (Amp), g0..g2 (Gate)
+knobs($('knobs'), KNOBS); sliders($('ampParams'), EXTRA_AMP); sliders($('gateParams'), EXTRA_GATE);
 bindToggle('ampOn', BLK.AMP); bindToggle('gateOn', BLK.NS); bindToggle('cabOn', BLK.CAB);
 bindSelect('model', BLK.AMP); bindSelect('ir', BLK.CAB);
 $('model').addEventListener('change', () => { lastEdit.model = Date.now(); }); $('ir').addEventListener('change', () => { lastEdit.ir = Date.now(); });

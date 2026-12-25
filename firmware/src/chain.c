@@ -16,7 +16,7 @@ static bool s_have_model;                      /* audio-seitig: ein Modell ist g
 static volatile bool s_model_clear;            /* Main -> Audio: Modell verwerfen */
 static float s_cur_trim = 1.0f;
 static fir_t s_fir, s_fir_r;
-static float s_ir[IR_SLOTS][IR_LEN] __attribute__((section(".sdram")));
+static float s_ir[IR_SLOTS][IR_LEN];
 static uint8_t s_ir_valid[IR_SLOTS];
 
 /* staging (main) -> active (audio) */

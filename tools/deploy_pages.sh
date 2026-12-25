@@ -3,6 +3,7 @@
 # Aufruf im Repo-Wurzelordner (dort liegen editor/ und demo/). Ueberschreibt den Branch gh-pages mit dem aktuellen Stand.
 set -euo pipefail
 ROOT=$(git rev-parse --show-toplevel)
+python3 "$ROOT/tools/make_webfw.py" --check          # Firmware vorhanden, unbeschaedigt, eigener Boot-Header
 T=$(mktemp -d)
 cp -r "$ROOT/editor/." "$T/"
 rm -rf "$T/test" "$T/README.md"

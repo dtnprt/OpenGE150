@@ -9,10 +9,12 @@ export const SET = { EQ: 0, CAB_R: 1, PEDAL_TARGET: 2, MIDI_SEND: 3, MIDI_RECV: 
 
 export class DeviceError extends Error {}
 export const midiSupported = () => typeof navigator !== 'undefined' && !!navigator.requestMIDIAccess;
+/** Does message m answer command cmd? (cmd + 0x40, 0x21 for RT frames, 7F cmd = rejected/no RT reply) */
+const isReply = (m, cmd) => HDR.every((b, i) => m[i] === b) && (m[4] === (cmd === 0x20 ? 0x21 : cmd + 0x40) || (m[4] === 0x7f && m[5] === cmd));
 const dbOf = (v) => (v * 60) / 127 - 60;
 
 export class Ge150 {
-  constructor() { this.input = this.output = null; this.chain = Promise.resolve(); this.waiter = null; this.buf = []; this.access = null; this.onDisconnect = null; }
+  constructor() { this.input = this.output = null; this.chain = Promise.resolve(); this.waiter = null; this.buf = []; this.stale = false; this.access = null; this.onDisconnect = null; }
 
   async connect(access) {
     if (!access && !midiSupported()) throw new DeviceError('This browser does not support WebMIDI. Please use Chrome or Edge.');
@@ -43,13 +45,31 @@ export class Ge150 {
   request(cmd, data = [], timeout = 2500) {
     const run = () => new Promise((resolve, reject) => {
       if (!this.connected) return reject(new DeviceError('Nicht verbunden'));
-      const timer = setTimeout(() => { this.waiter = null; reject(new DeviceError(`No response to command 0x${cmd.toString(16)}`)); }, timeout);
-      this.waiter = (m) => { clearTimeout(timer); this.waiter = null; resolve(m); };
+      const timer = setTimeout(() => { this.waiter = null; this.stale = true; reject(new DeviceError(`No response to command 0x${cmd.toString(16)}`)); }, timeout);
+      this.waiter = (m) => { if (!isReply(m, cmd)) return; clearTimeout(timer); this.waiter = null; resolve(m); };
       this.output.send(Uint8Array.from([...HDR, cmd, ...data, 0xf7]));
     });
-    const p = this.chain.then(run, run);
+    const next = async () => { if (this.stale) await this._resync(); return run(); };
+    const p = this.chain.then(next, next);
     this.chain = p.catch(() => {});
     return p;
+  }
+
+  /** Send nothing for ms. The device reloads its model/IR list only after 400 ms without editor traffic (GD32 main.c, names_dirty). */
+  quiet(ms) {
+    const p = this.chain.then(() => new Promise((r) => setTimeout(r, ms)));
+    this.chain = p;
+    return p;
+  }
+
+  /** After a timeout the old reply may still arrive. The device answers in order, so everything before the PING reply is old and dropped. */
+  _resync() {
+    return new Promise((resolve, reject) => {
+      if (!this.connected) return reject(new DeviceError('Nicht verbunden'));
+      const timer = setTimeout(() => { this.waiter = null; reject(new DeviceError('The device does not answer')); }, 2500);
+      this.waiter = (m) => { if (!isReply(m, 0x01)) return; clearTimeout(timer); this.waiter = null; this.stale = false; resolve(); };
+      this.output.send(Uint8Array.from([...HDR, 0x01, 0xf7]));
+    });
   }
 
   async ping() {
@@ -74,19 +94,20 @@ export class Ge150 {
 
   // ---- Presets (32, stored in the GD32 flash) ----
   async presetGet(i) {
-    const r = await this.request(0x04, [i], 1500);
+    const get = () => this.request(0x04, [i], 1500);
+    const r = await get().catch(get);                                // only reads, so one retry is safe
     if (r[4] !== 0x44) throw new DeviceError('Unexpected response to PGET');
     const d = r.subarray(5, r.length - 1);
     return {
       name: String.fromCharCode(...d.subarray(0, 16)).replace(/[\x00\s]+$/, ''),
       ampOn: !!d[16], model: d[17], cabOn: !!d[18], ir: d[19], nsOn: !!d[20], amp: [...d.subarray(21, 27)], gate: [...d.subarray(27, 30)],
-      eqOff: !!((d[30] ?? 0) & 1), pedalIn: !!((d[30] ?? 0) & 2), cabR: d[31] ?? 0,
+      eqOff: !!((d[30] ?? 0) & 1), pedalIn: !!((d[30] ?? 0) & 2), pedalOn: !!((d[30] ?? 0) & 4), cabR: d[31] ?? 0,
     };
   }
   async presetSet(i, p) {
     const nm = [...(p.name || '').padEnd(16, ' ').slice(0, 16)].map((c) => (c.charCodeAt(0) >= 32 && c.charCodeAt(0) < 127 ? c.charCodeAt(0) : 63));
     const clamp = (v) => Math.max(0, Math.min(100, v | 0));
-    const r = await this.request(0x12, [i, ...nm, p.ampOn ? 1 : 0, p.model & 0x7f, p.cabOn ? 1 : 0, p.ir & 0x7f, p.nsOn ? 1 : 0, ...p.amp.map(clamp), ...p.gate.map(clamp), (p.eqOff ? 1 : 0) | (p.pedalIn ? 2 : 0), (p.cabR ?? 0) & 0x7f], 1500);
+    const r = await this.request(0x12, [i, ...nm, p.ampOn ? 1 : 0, p.model & 0x7f, p.cabOn ? 1 : 0, p.ir & 0x7f, p.nsOn ? 1 : 0, ...p.amp.map(clamp), ...p.gate.map(clamp), (p.eqOff ? 1 : 0) | (p.pedalIn ? 2 : 0) | (p.pedalOn ? 4 : 0), (p.cabR ?? 0) & 0x7f], 1500);
     if (r[4] !== 0x52 || r[5] !== 0) throw new DeviceError(`Preset ${i + 1} was not accepted`);
   }
   async presetSelect(i) { const r = await this.request(0x13, [i], 1500); if (r[4] !== 0x53 || r[5] !== 0) throw new DeviceError('Preset-Wahl abgelehnt'); }
@@ -100,6 +121,7 @@ export class Ge150 {
 
   async name(kind, idx) {
     const r = await this.request(0x03, [kind, idx], 1000);
+    if (r[4] !== 0x43) throw new DeviceError('Unexpected response to NAME');
     return String.fromCharCode(...r.subarray(5, r.length - 1));
   }
 
@@ -121,6 +143,7 @@ export class Ge150 {
     const r = await this.request(0x17, [id, (value >> 7) & 0x7f, value & 0x7f], id === 10 ? 4000 : 1500);
     if (r[4] !== 0x57 || r[5] !== 0) throw new DeviceError(`The device does not accept this setting (${id})`);
   }
+  /** Belongs to the preset since GD32 v0.23 (before: global and lost at power-off). */
   setPedalMode(on) { return this.request(0x11, [0, 0, on ? 1 : 0], 1000); }
   resetPedal() { return this.request(0x11, [1, 0, 0], 1000); }
 
@@ -189,7 +212,7 @@ export class Ge150 {
     const c = await this.rt(0x12, [...u32(STAGE), ...u32(img.length)]);
     if ((((c.data[0] | (c.data[1] << 8) | (c.data[2] << 16) | (c.data[3] << 24)) >>> 0)) !== want) throw new DeviceError('CRC in the staging area does not match');
     const i = await this.rt(0x14, [...u32(img.length), ...u32(want)]);
-    if (i.status) throw new DeviceError('The RT rejects the image: ' + ({ '-5': 'length', '-6': 'CRC', '-7': 'boot header differs from the running one', '-8': 'vector table' }[i.status] || i.status));
+    if (i.status) throw new DeviceError('The RT rejects the image: ' + ({ '-5': 'length', '-6': 'CRC', '-7': 'boot header differs from the running one, use "Install OpenGE150" in update mode once', '-8': 'vector table' }[i.status] || i.status));
     progress('Installing, RT restarting', 1);
     await new Promise((r) => setTimeout(r, 3000));
     for (let t = 0; t < 40; t++) {
@@ -290,6 +313,8 @@ export class Ge150 {
     if (dev !== want) throw new DeviceError(`CRC mismatch (device ${dev.toString(16)}, pack ${want.toString(16)})`);
     const a = await this.rt(0x13);
     if (a.status) throw new DeviceError(`The pack was not accepted (status ${a.status})`);
+    progress('The device is loading the new list', 1);
+    await this.quiet(1500);
     return { nModels: a.data[0], nIrs: a.data[1] };
   }
 }

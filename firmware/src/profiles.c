@@ -16,10 +16,15 @@ static uint32_t crc32(const uint8_t *p, uint32_t n)
     return ~c;
 }
 
-int profiles_init(void)
+/* Demo pack inside the firmware image (demo/demo_pack.bin: A2.nam from NeuralAmpModelerCore, MIT, and our own synthetic cab IR) */
+__asm__(".section .rodata.demo_pack,\"a\",%progbits\n.balign 8\n.global g_demo_pack\ng_demo_pack:\n.incbin \"../demo/demo_pack.bin\"\n.previous\n");
+extern const uint8_t g_demo_pack[];
+static int s_user = -1;
+
+static int pack_open(const uint8_t *base)
 {
     s_nm = s_ni = 0;
-    s_base = (const uint8_t *)PACK_ADDR;
+    s_base = base;
     s_h = (const pack_hdr_t *)s_base;
     if (s_h->magic != 0x4B50474Fu /* 'OGPK' */ || s_h->version != 1) return -1;
     if (s_h->total < 64 || s_h->total > 0x100000u) return -2;
@@ -28,6 +33,14 @@ int profiles_init(void)
     s_nm = s_h->nm; s_ni = s_h->ni;
     return 0;
 }
+
+/* The user's pack wins; without a valid one the built-in demo is used, so the device never starts without a model. */
+int profiles_init(void)
+{
+    s_user = pack_open((const uint8_t *)PACK_ADDR);
+    return s_user == 0 ? 0 : pack_open(g_demo_pack);
+}
+int profiles_user_status(void) { return s_user; }
 
 static const mdl_ent_t *mdl(int i) { return (const mdl_ent_t *)(s_base + 64) + i; }
 static const ir_ent_t *irent(int i) { return (const ir_ent_t *)(s_base + 64 + 64 * s_nm) + i; }

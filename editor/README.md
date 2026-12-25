@@ -21,4 +21,4 @@ Tests (Node): `node editor/test/pack_test.mjs` (Paket byteidentisch zu `tools/ma
 Protokoll: `docs/EDITOR_PROTOCOL.md`.
 
 - **Geraet-Einstellungen (SysEx 16/17):** EQ, CAB R, Pedal-Ziel, MIDI (Kanal, PC senden/empfangen, CC), Grossanzeige, Cab-Simulation global, Tuner mit Anzeige im Browser; "Store settings" schreibt sie in den Flash. Benoetigt GD32 v0.20.
-- **Firmware:** RT und GD32 per USB-MIDI (Abschnitte "RT firmware" und "UI firmware (GD32) over USB"); Update-Modus (WebHID) nur als Rettungsweg.
+- **Firmware:** RT und GD32 per USB-MIDI (Abschnitte "RT firmware" und "UI firmware (GD32) over USB"); beides nur, wenn OpenGE150 schon laeuft. Erstinstallation auf einem Original-GE150: "Install OpenGE150" im Update-Modus (WebHID), schreibt GD32 + RT in einer Sitzung aus `firmware/`. Zurueck zum Original: Mooer-Download des Nutzers (`js/extract.js` holt die `.mr` aus ZIP/EXE/DMG; Test: `node editor/test/extract_test.mjs`). Anleitung fuer Benutzer: `guide.html`. Dateien in `firmware/` erzeugt `tools/make_webfw.py` (nach jedem Firmware-Build neu ausfuehren, vor dem Deploy).

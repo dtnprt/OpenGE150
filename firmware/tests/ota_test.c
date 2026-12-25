@@ -20,7 +20,7 @@ int qspi_program(uint32_t off, const uint8_t *d, uint32_t n) {
     for (uint32_t i = 0; i < n; i++) g_flash[off + i] &= d[i];
     return 0; }
 static int reloads; void bridge_reload_profiles(void) { reloads++; }
-int profiles_init(void) { return g_flash[0x80000] == 'O' ? 0 : -1; }
+int profiles_init(void) { return 0; } int profiles_user_status(void) { return g_flash[0x80000] == 'O' ? 0 : -1; }
 const char *profiles_model_name(int i) { (void)i; return "Modell"; } const char *profiles_ir_name(int i) { (void)i; return "IR"; }
 void rt_load(uint8_t *a, uint8_t *m, uint16_t *u, uint16_t *o) { *a = 40; *m = 55; *u = 0; *o = 0; }
 int profiles_model_count(void) { return 4; } int profiles_ir_count(void) { return 3; }
