@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install OpenGE150 - guide</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><b>Open</b>GE150 <small>installation guide</small></div>
+  <div class="conn"><a href="manual.html">Manual</a> <a href="midi.html">MIDI list</a> <a href="./">Open the editor</a></div>
+</header>
+<main class="content"><div class="page">
+  <div class="card">
+    <h2>Before you start</h2>
+    <ul>
+      <li><b>Original Mooer GE150 only.</b> The GE150 Pro, Plus and Max are different devices and are not supported.</li>
+      <li><b>Experimental, at your own risk.</b> Flashing can make a device unusable and may void the warranty. OpenGE150 replaces the Mooer firmware completely: the Mooer amps and effects are gone, you get NAM models, noise gate, EQ and cabinet IRs.</li>
+      <li>Want to keep your Mooer presets? Export them with Mooer's editor software first.</li>
+      <li>You need a computer with <b>Chrome or Edge</b> (Firefox and Safari do not work) and a USB cable for the <b>USB-B</b> port of the GE150.</li>
+      <li>Close all Mooer software. Use the normal power supply and do not switch anything off while flashing.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h2>1. Secure your way back (recommended)</h2>
+    <p>OpenGE150 itself needs no download. But to return to the original firmware you need Mooer's own file, so get it while it is available: open the <a href="https://www.mooeraudio.com/companyfile/GE150-Downloads-146.html" target="_blank" rel="noopener">GE150 download page at Mooer</a> and download <b>GE150_V1.3.8_Mac</b> (2 MB) or <b>GE150_V1.3.8_Win</b> (16 MB). Both contain the same firmware, and either one works on Windows, macOS and Linux.</p>
+    <p>Keep the ZIP file as it is. Do not unpack or run it.</p>
+  </div>
+  <div class="card">
+    <h2>2. Start update mode</h2>
+    <ol>
+      <li>Switch the GE150 off and connect the USB-B port to the computer.</li>
+      <li>Hold <b>both foot switches</b> and switch the device on.</li>
+      <li>Release them when the display shows the update screen.</li>
+    </ol>
+  </div>
+  <div class="card">
+    <h2>3. Install</h2>
+    <ol>
+      <li>Open the <a href="./" target="_blank" rel="noopener">editor</a> and go to <b>Firmware &amp; Backup</b>.</li>
+      <li>Click <b>Connect update mode</b> and choose the GE150 in the browser window.</li>
+      <li>Click <b>Install OpenGE150</b> and confirm. The first step (erasing) can take a while without visible progress. Wait for <b>Done</b>.</li>
+      <li>Switch the device off and on again, without holding the foot switches.</li>
+    </ol>
+  </div>
+  <div class="card">
+    <h2>4. Load a model</h2>
+    <p>OpenGE150 starts with a built-in demo: one amp model (<b>NAM A2 Demo</b>) and one cabinet IR (<b>Demo Cab</b>), so you can play right away. Your own pack replaces it.</p>
+    <ol>
+      <li>In the editor click <b>Connect</b> (top right) and allow MIDI access.</li>
+      <li>Go to <b>IR &amp; NAM</b>. Add your own <code>.nam</code> files (A2-Lite only) and <code>.wav</code> cabinet IRs.</li>
+      <li>Click <b>Upload to device</b>.</li>
+    </ol>
+  </div>
+  <div class="card">
+    <h2>Back to the original Mooer firmware</h2>
+    <ol>
+      <li>Start update mode (step 2) and connect it in the editor.</li>
+      <li>Under <b>Back to the original</b> leave the DSP option ticked, click <b>Choose Mooer download and restore original</b> and choose the ZIP file from step 1.</li>
+      <li>Wait for <b>Done</b>, then switch the device off and on.</li>
+    </ol>
+  </div>
+  <div class="card">
+    <h2>If something goes wrong</h2>
+    <ul>
+      <li><b>Flashing failed or was interrupted:</b> switch the device off, start update mode again, reconnect and retry. Update mode is in a separate part of the device that is never overwritten.</li>
+      <li><b>It hangs while erasing, or "No answer from the device":</b> update mode accepts only one flash per power-up. Switch off and start update mode again.</li>
+      <li><b>The device is not in the browser list:</b> check that it is in update mode, that the cable is in the USB-B port and carries data, and that no Mooer software is running.</li>
+      <li><b>Linux, "Failed to open the device":</b> your user needs access to it. Create <code>/etc/udev/rules.d/70-ge150.rules</code> with the line below, run <code>sudo udevadm control --reload</code> and start update mode again.<br>
+        <code>KERNEL=="hidraw*", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="5703", TAG+="uaccess"</code></li>
+      <li><b>"No Mooer GE150 firmware found":</b> choose the ZIP from the Mooer page, not a different file such as the ASIO driver.</li>
+      <li><b>"Unexpected device":</b> this is not an original GE150. Nothing was written.</li>
+      <li>Still stuck? Open an issue on <a href="https://github.com/dtnprt/OpenGE150/issues" target="_blank" rel="noopener">GitHub</a> with the exact message.</li>
+    </ul>
+  </div>
+  <p class="muted small">OpenGE150 is an unofficial hobby project, not affiliated with or supported by Mooer Audio. "Mooer" and "GE150" are trademarks of their owners.</p>
+</div></main>
+</body>
+</html>
