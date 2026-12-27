@@ -1,4 +1,4 @@
-/* Signal chain: in gain -> NAM A2-Lite -> 4-band EQ -> cab IR (FIR) -> out level */
+/* Signal chain: input trim (global) -> meter/gate -> in gain -> NAM A2-Lite -> 4-band EQ -> cab IR (FIR) -> out level */
 #include <string.h>
 #include "chain.h"
 #include "tuner.h"
@@ -21,7 +21,7 @@ static uint8_t s_ir_valid[IR_SLOTS];
 
 /* staging (main) -> active (audio) */
 typedef struct {
-    float in_gain, out_gain;
+    float in_trim, in_gain, out_gain;         /* in_trim: globaler Eingangspegel; in_gain: Trim * Gain des Presets */
     bool amp_on, cab_on;
     int ir_slot, ir_slot_r;                   /* ir_slot_r < 0: rechts = links */
     bq_coef_t eq[4];
@@ -122,7 +122,8 @@ void chain_set_params(const chain_params_t *p)
 {
     s_user = *p;
     rt_params_t r;
-    r.in_gain = db2lin(p->in_gain_db);
+    r.in_trim = db2lin(p->in_trim_db);
+    r.in_gain = db2lin(p->in_trim_db + p->in_gain_db);
     r.out_gain = db2lin(p->out_db);
     r.amp_on = p->amp_on;
     r.cab_on = p->cab_on && chain_ir_valid(p->ir_slot);
@@ -254,6 +255,7 @@ HOT void chain_process(const float *in, float *outl, float *outr, int n)
     tuner_feed(in, n);
     float pk = 0.0f;
     for (int i = 0; i < n; i++) { float a = in[i] < 0 ? -in[i] : in[i]; if (a > pk) pk = a; }
+    pk *= s_active.in_trim;                      /* Anzeige und Gate sehen den eingestellten Pegel */
     if (pk > s_pk_in) s_pk_in = pk;
     const float g = s_active.in_gain;
     if (s_active.gate_on) {

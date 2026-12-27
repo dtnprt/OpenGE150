@@ -48,10 +48,10 @@ function gdFw(cmd, p) {
   return reply(0x7f, [cmd]);
 }
 // Einstellungen + Presets (wie firmware_gd32/src/main.c: SGET 16 / SSET 17, PGET 04 / PSET 12 mit rsv-Bytes)
-export const cfg = { eq: 1, cabR: 0, pedIn: 0, flags: 0, ch: 0, pedMode: 0, view: 0, nCab: 1, tun: null };
+export const cfg = { eq: 1, cabR: 0, pedIn: 0, flags: 0, ch: 0, pedMode: 0, view: 0, nCab: 1, tun: null, trim: 20 };
 export const presetMem = Array.from({ length: 32 }, (_, i) => ({ name: ('P' + i).padEnd(16, ' '), core: [1, 0, 1, 0, 0, 50, 50, 50, 50, 50, 80, 40, 35, 60], rsv: [0, 0] }));
 function gdCfg(cmd, d) {
-  if (cmd === 0x16) return reply(0x56, [cfg.eq, cfg.cabR, cfg.pedIn, cfg.flags, cfg.ch, cfg.pedMode, cfg.view, cfg.nCab, ...(cfg.tun ? [(cfg.tun.hz10 >> 7) & 127, cfg.tun.hz10 & 127, cfg.tun.conf, 1] : [0, 0, 0, 0])]);
+  if (cmd === 0x16) return reply(0x56, [cfg.eq, cfg.cabR, cfg.pedIn, cfg.flags, cfg.ch, cfg.pedMode, cfg.view, cfg.nCab, ...(cfg.tun ? [(cfg.tun.hz10 >> 7) & 127, cfg.tun.hz10 & 127, cfg.tun.conf, 1] : [0, 0, 0, 0]), cfg.trim]);
   if (cmd === 0x17) {
     const [id, hi, lo] = d, v = (hi << 7) | lo; let st = 0;
     const flag = (bit) => { if (v) cfg.flags &= ~bit; else cfg.flags |= bit; };
@@ -61,6 +61,7 @@ function gdCfg(cmd, d) {
     else if (id === 7) { if (v) cfg.flags |= 16; else cfg.flags &= ~16; }
     else if (id === 8) { if (v > 16) st = 1; else cfg.ch = v; }
     else if (id === 9) { cfg.view = v ? 2 : 0; cfg.tun = v ? { hz10: 824, conf: 120 } : null; }
+    else if (id === 11) { if (v > 40) st = 1; else cfg.trim = v; }
     else if (id !== 10) st = 1;
     return reply(0x57, [st]);
   }

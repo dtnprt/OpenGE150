@@ -182,12 +182,16 @@ async function refreshNames(s) {
 // ---------- Device settings, tuner ----------
 const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 let tunerOn = false, pollTick = 0;
+const showInLevel = () => { const v = +$('inLevel').value; $('inLevelV').textContent = `${v > 0 ? '+' : ''}${v} dB`; };
 function showSettings(g) {
   const fresh = (id) => Date.now() - (lastEdit[id] || 0) > 800;
   setToggle('eqOn', g.eqOn); setToggle('midiSend', !g.midiSendOff); setToggle('midiRecv', !g.midiRecvOff); setToggle('midiCc', !g.midiCcOff); setToggle('bigDisplay', g.bigDisplay);
   if (fresh('cabR')) $('cabR').value = String(g.cabR);
   if (fresh('pedalTgt')) $('pedalTgt').value = g.pedalIn ? '1' : '0';
   if (fresh('midiCh')) $('midiCh').value = String(g.midiCh);
+  $('inLevel').disabled = g.inputLevel === null;
+  if (g.inputLevel === null) $('inLevelV').textContent = 'needs UI firmware v0.24';
+  else if (fresh('inLevel')) { $('inLevel').value = String(g.inputLevel); showInLevel(); }
   showChain(st, g);
   tunerOn = g.view === 2;
   $('tunBtn').textContent = tunerOn ? 'Stop tuner' : 'Start tuner'; $('tunBox').hidden = !tunerOn;
@@ -528,6 +532,8 @@ for (let i = 0; i < 17; i++) $('midiCh').append(new Option(i === 16 ? 'Omni (all
 const bindSetting = (id, key, conv = (v) => +v) => $(id).addEventListener('change', () => { lastEdit[id] = Date.now(); dev.setSetting(key, conv($(id).type === 'checkbox' ? ($(id).checked ? 1 : 0) : $(id).value)).catch(fail); });
 bindSetting('cabR', SET.CAB_R); bindSetting('pedalTgt', SET.PEDAL_TARGET); bindSetting('midiCh', SET.MIDI_CH);
 bindSetting('midiSend', SET.MIDI_SEND); bindSetting('midiRecv', SET.MIDI_RECV); bindSetting('midiCc', SET.MIDI_CC); bindSetting('bigDisplay', SET.BIG_DISPLAY);
+$('inLevel').addEventListener('input', () => { lastEdit.inLevel = Date.now(); showInLevel(); });
+bindSetting('inLevel', SET.INPUT_LEVEL, (v) => +v + 20);
 $('tunBtn').onclick = () => dev.setSetting(SET.TUNER, tunerOn ? 0 : 1).catch(fail);
 $('setStore').onclick = () => dev.setSetting(SET.STORE, 0).then(() => notice('Settings stored in the device.', 'info')).catch(fail);
 $('pedalReset').onclick = () => dev.resetPedal().catch(fail);

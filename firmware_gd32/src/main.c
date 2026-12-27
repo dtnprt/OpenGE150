@@ -298,6 +298,9 @@ static void send_cab_r(void);
 static void send_par(uint32_t i, uint32_t j) {
     send_frame(blk_code[i], (uint8_t)(0x82 + j), blk[i].p[j]);
 }
+#define IN_TRIM_MAX 20
+static int32_t in_trim;               /* globaler Eingangspegel -20..+20 dB (Einstellung, nicht im Preset) */
+static void send_in_trim(void) { send_frame(0xFB, 0x89, (uint32_t)(in_trim + IN_TRIM_MAX)); }
 static void send_cab_r(void) { send_frame(blk_code[B_CAB], 0x8B, cab_r); }
 
 static void send_all(void) {
@@ -321,6 +324,7 @@ static void send_all(void) {
     send_type(B_EQ); delay_ms(2);
     send_frame(0xFB, 0x87, ped_tgt); delay_ms(2);
     send_cab_r(); delay_ms(2);
+    send_in_trim(); delay_ms(2);
     for (uint32_t j = 0; j < 3; j++) { send_par(B_NS, j); delay_ms(2); }
 }
 
@@ -430,7 +434,7 @@ static uint32_t m_ms;                /* Zeitpunkt des letzten Pegelrahmens */
 
 #define N_PRESETS 32
 typedef struct { char name[16]; uint8_t amp_on, model, cab_on, ir, ns_on, a[6], g[3], rsv[2]; } Preset;
-typedef struct { uint32_t magic, seq, crc; uint8_t cur, midi_ch, flags, rsv; } PStoreHdr;
+typedef struct { uint32_t magic, seq, crc; uint8_t cur, midi_ch, flags; int8_t in_trim; } PStoreHdr;   /* in_trim: dB, vor v0.24 immer 0 */
 typedef struct { uint32_t magic; uint16_t min, max; uint32_t crc; } PCal;   /* hinter den Presets; fehlt in Staenden vor v0.23 */
 _Static_assert(sizeof(Preset) == 32, "Preset is 32 bytes");
 _Static_assert(sizeof(PStoreHdr) == 16, "Header is 16 bytes");
@@ -438,7 +442,7 @@ _Static_assert(sizeof(PStoreHdr) == 16, "Header is 16 bytes");
 static Preset presets[N_PRESETS];
 static uint32_t cur_preset, preset_dirty, midi_ch;
 #define FW_VMAJOR 0u                  /* GD32-Firmware-Version: einzige Stelle (Splash, Menue, Ping, SysEx) */
-#define FW_VMINOR 23u
+#define FW_VMINOR 24u
 #define SF_NO_SEND 1u                 /* set_flags: Bit gesetzt = Funktion AUS (Standard 0 = alles an) */
 #define SF_NO_RECV 2u
 #define SF_NO_CC   4u
@@ -946,11 +950,11 @@ static void tun_service(void) {
 }
 
 /* ---- Settings-Menue (SYSTEM) ---- */
-#define N_SET 10
-static const uint8_t stm_ord[N_SET] = {4, 5, 6, 0, 1, 2, 3, 7, 9, 8};   /* Reihenfolge der Zeilen: Pedal zuerst */
+#define N_SET 11
+static const uint8_t stm_ord[N_SET] = {4, 5, 6, 10, 0, 1, 2, 3, 7, 9, 8};   /* Reihenfolge der Zeilen: Pedal zuerst */
 static void stm_draw(void) {
     char b[41], *o;
-    static const char *const lbl[N_SET] = { "MIDI channel", "MIDI send PC", "MIDI receive PC", "MIDI CC", "Pedal (this preset)", "Pedal controls", "Recalibrate pedal", "Cab simulation", "Debug view", "Tuner" };
+    static const char *const lbl[N_SET] = { "MIDI channel", "MIDI send PC", "MIDI receive PC", "MIDI CC", "Pedal (this preset)", "Pedal controls", "Recalibrate pedal", "Cab simulation", "Debug view", "Tuner", "Input level" };
     o = b; o = ap(o, "SETTINGS"); *o = 0; line(0, b, GREEN);
     for (uint32_t r = 0; r < N_SET; r++) {
         const uint32_t i = stm_ord[r];
@@ -963,6 +967,7 @@ static void stm_draw(void) {
         else if (i == 4) o = ap(o, ped_mode ? "On" : "Off");
         else if (i == 5) o = ap(o, ped_tgt ? "Input" : "Output");
         else if (i == 7) o = ap(o, blk[B_CAB].on ? "On" : "Off");
+        else if (i == 10) { if (in_trim) *o++ = in_trim < 0 ? '-' : '+'; o = apl(o, (uint32_t)(in_trim < 0 ? -in_trim : in_trim)); o = ap(o, " dB"); }
         else o = ap(o, "press");
         *o = 0;
         line(2 + r, b, r == stm_sel ? CYAN : WHITE);
@@ -990,6 +995,13 @@ static void stm_change(int steps, uint32_t press) {
     case 5: if (steps || press) { ped_edit = 1; ped_tgt ^= 1u; send_frame(0xFB, 0x87, ped_tgt); mark_dirty(); } break;
     case 6: if (press) ped_reset(); break;
     case 7: if (steps || press) { blk[B_CAB].on ^= 1u; cab_sync(); send_type(B_CAB); leds_update(); } break;
+    case 10: {
+        int32_t t = in_trim + steps;
+        if (press) t = 0;                                               /* Druck = zurueck auf 0 dB */
+        t = t < -IN_TRIM_MAX ? -IN_TRIM_MAX : (t > IN_TRIM_MAX ? IN_TRIM_MAX : t);
+        if (t != in_trim) { in_trim = t; send_in_trim(); set_changed = 1; }
+        break;
+    }
     case 9: if (press) { stm = 0; tun_open(); return; } break;
     case 8: if (press) { stm = 0; dbg = 1; fill_rect(0, 0, 320, 240, BLACK); debug_draw(); return; } break;
     }
@@ -1162,12 +1174,13 @@ static void presets_init(void) {
         cur_preset = h->cur < N_PRESETS ? h->cur : 0;
         midi_ch = h->midi_ch <= 16 ? h->midi_ch : 0;      /* 0..15 = Kanal 1..16, 16 = Omni */
         set_flags = h->flags & 31u;
+        in_trim = (h->in_trim >= -IN_TRIM_MAX && h->in_trim <= IN_TRIM_MAX) ? h->in_trim : 0;
         store_seq = h->seq;
         const PCal *c = pcal_page((uint32_t)best);
         if (pcal_ok(c)) { ped_min = c->min; ped_max = c->max; }
     } else {
         for (uint32_t i = 0; i < N_PRESETS; i++) preset_defaults(i, &presets[i]);
-        cur_preset = 0; midi_ch = 0; set_flags = 0; store_seq = 0;
+        cur_preset = 0; midi_ch = 0; set_flags = 0; in_trim = 0; store_seq = 0;
     }
 }
 
@@ -1185,7 +1198,7 @@ static int store_write(uint32_t cal_only) {
         for (uint32_t i = 0; i < sizeof(PStoreHdr) + sizeof presets; i++) buf[i] = src[i];
     } else {
         for (uint32_t i = 0; i < N_PRESETS; i++) dst[i] = presets[i];
-        h->magic = PSTORE_MAGIC; h->cur = (uint8_t)cur_preset; h->midi_ch = (uint8_t)midi_ch; h->flags = (uint8_t)set_flags; h->rsv = 0;
+        h->magic = PSTORE_MAGIC; h->cur = (uint8_t)cur_preset; h->midi_ch = (uint8_t)midi_ch; h->flags = (uint8_t)set_flags; h->in_trim = (int8_t)in_trim;
     }
     h->seq = store_seq + 1;
     h->crc = crc32_buf((const uint8_t *)dst, sizeof presets);
@@ -1546,17 +1559,19 @@ static void ped_set_mode(uint32_t m) {
 
 
 /* Einstellungen lesen/setzen (Editor):
- *   16 SGET -> 56 + 12 Bytes: eq_on cab_r ped_tgt flags midi_ch ped_mode view n_cab tun_hz_hi tun_hz_lo tun_conf tun_fresh
+ *   16 SGET -> 56 + 13 Bytes: eq_on cab_r ped_tgt flags midi_ch ped_mode view n_cab tun_hz_hi tun_hz_lo tun_conf tun_fresh in_trim+20
  *        flags: 1 MIDI send PC AUS, 2 receive PC AUS, 4 CC AUS, 8 Cab-Sim AUS, 16 Grossanzeige; view: 0 normal, 1 Debug, 2 Tuner
  *   17 SSET id hi lo -> 57 status (0 ok, 1 ungueltig/nicht moeglich)
  *        id 0 EQ an, 1 CAB R (0 = wie links, 1..n_cab), 2 Pedal-Ziel (0 Ausgang, 1 Eingang), 3 MIDI send PC, 4 MIDI receive PC, 5 MIDI CC,
- *        6 Cab-Sim global, 7 Grossanzeige, 8 MIDI-Kanal (0..15, 16 = Omni), 9 Tuner an/aus, 10 Einstellungen+Presets im Flash speichern */
+ *        6 Cab-Sim global, 7 Grossanzeige, 8 MIDI-Kanal (0..15, 16 = Omni), 9 Tuner an/aus, 10 Einstellungen+Presets im Flash speichern,
+ *        11 Eingangspegel (dB + 20, 0..40) */
 static void sx_sget(void) {
     uint8_t d[16], *q = d;
     const uint32_t fresh = tun_ms && (uint32_t)(g_ms - tun_ms) < 600u && dbg == 2;
     *q++ = (uint8_t)blk[B_EQ].on; *q++ = (uint8_t)(cab_r & 0x7Fu); *q++ = (uint8_t)ped_tgt; *q++ = (uint8_t)(set_flags & 31u);
     *q++ = (uint8_t)midi_ch; *q++ = (uint8_t)ped_mode; *q++ = (uint8_t)(dbg == 2 ? 2 : (dbg ? 1 : 0)); *q++ = (uint8_t)n_cab;
     *q++ = fresh ? (uint8_t)((tun_hz10 >> 7) & 0x7Fu) : 0; *q++ = fresh ? (uint8_t)(tun_hz10 & 0x7Fu) : 0; *q++ = fresh ? (uint8_t)(tun_conf & 0x7Fu) : 0; *q++ = (uint8_t)fresh;
+    *q++ = (uint8_t)(in_trim + IN_TRIM_MAX);
     sx_reply(0x56, d, (uint32_t)(q - d));
 }
 static uint8_t sx_sset(uint32_t id, uint32_t v) {
@@ -1583,6 +1598,7 @@ static uint8_t sx_sset(uint32_t id, uint32_t v) {
         else if (dbg == 2) tun_close();
         return 0;
     case 10: { int r = presets_commit(); if (!r) set_changed = 0; return r ? 1 : 0; }
+    case 11: if (v > 2u * IN_TRIM_MAX) return 1; in_trim = (int32_t)v - IN_TRIM_MAX; send_in_trim(); set_changed = 1; if (stm) stm_draw(); return 0;
     default: return 1;
     }
 }

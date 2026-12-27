@@ -12,8 +12,8 @@ Stand 2026-12-15: gebaut, Editor-Seite gegen ein simuliertes Gerät getestet (`e
 | 03 | PC -> GD32 | NAME `kind idx` (0 Modell, 1 IR) -> `43` + ASCII |
 | 10 | PC -> GD32 | SET `blk par hi lo` -> `50 status` (blk 2 AMP, 3 CAB, 4 NS; par 0 = an/aus, 1 = Typ, 2+j = Parameter j; Wert 14 Bit) |
 | 11 | PC -> GD32 | SYS `id hi lo` -> `51 status` (id 0 Pedal an/aus, ab v0.23 Teil des Presets; 1 Kalibrierung zurücksetzen, global) |
-| 16 | PC -> GD32 | SGET -> `56` + 12 Bytes: `eq_on cab_r ped_tgt flags midi_ch ped_mode view n_cab tun_hz_hi tun_hz_lo tun_conf tun_fresh` (flags: 1 MIDI send PC AUS, 2 receive PC AUS, 4 CC AUS, 8 Cab-Sim AUS, 16 Grossanzeige; view 0 normal / 1 Debug / 2 Tuner; Tuner-Frequenz in 0,1 Hz) |
-| 17 | PC -> GD32 | SSET `id hi lo` -> `57 status`. id: 0 EQ an, 1 CAB R (0 = wie links, 1..n), 2 Pedal-Ziel (0 Ausgang / 1 Eingang), 3 MIDI send PC, 4 MIDI receive PC, 5 MIDI CC (je 1 = an), 6 Cab-Sim global, 7 Grossanzeige, 8 MIDI-Kanal (0..15, 16 = Omni), 9 Tuner an/aus, 10 Einstellungen + Presets im Flash speichern |
+| 16 | PC -> GD32 | SGET -> `56` + 13 Bytes: `eq_on cab_r ped_tgt flags midi_ch ped_mode view n_cab tun_hz_hi tun_hz_lo tun_conf tun_fresh in_trim` (in_trim = Eingangspegel in dB + 20, ab v0.24; flags: 1 MIDI send PC AUS, 2 receive PC AUS, 4 CC AUS, 8 Cab-Sim AUS, 16 Grossanzeige; view 0 normal / 1 Debug / 2 Tuner; Tuner-Frequenz in 0,1 Hz) |
+| 17 | PC -> GD32 | SSET `id hi lo` -> `57 status`. id: 0 EQ an, 1 CAB R (0 = wie links, 1..n), 2 Pedal-Ziel (0 Ausgang / 1 Eingang), 3 MIDI send PC, 4 MIDI receive PC, 5 MIDI CC (je 1 = an), 6 Cab-Sim global, 7 Grossanzeige, 8 MIDI-Kanal (0..15, 16 = Omni), 9 Tuner an/aus, 10 Einstellungen + Presets im Flash speichern, 11 Eingangspegel (dB + 20, 0..40; global, vor Pegelanzeige, Gate und Gain) |
 | 30 | PC -> GD32 | FWINFO -> `70` + enc7{status, proto, Zwischenspeicher u32, max. Laenge u32, Version major minor} |
 | 34 | PC -> GD32 | FWERASE enc7{len u32} -> `74 status` (Zwischenspeicher fuer len Byte loeschen) |
 | 31 | PC -> GD32 | FWDATA enc7{off u32, <=256 Byte} -> `71 status` (wiederholbar: gleiche Daten erneut schreiben ist ok) |
@@ -31,6 +31,7 @@ dann AMP p0..p5 (Gain, Bass, Mid, Treble, Presence, Master) und NS p0..p2 (Schwe
 
 ## RT <-> GD32 (UART)
 - RT -> GD32: **`E7 hz_hi hz_lo conf`** (nur bei laufendem Tuner, alle ~100 ms; Tonhoehe in 0,1 Hz, conf 0..127, 0 = kein Ton), `E6 mittel max 0` Rechenlast alle ~0,5 s.
+- GD32 -> RT: `FB 89 dB+20` globaler Eingangspegel (ab RT v0.4, aeltere ignorieren ihn).
 - GD32 -> RT: `FB 88 1/0` Tuner an/aus (Ausgang stumm; der RT schaltet den Tuner bei jedem Handshake-Poll `FB 86` aus).
 - RT -> GD32: **`E5 in out flags`** alle 50 ms (je 7 Bit). Pause 300 ms nach jedem Upload-Rahmen, damit sich Antworten nicht mischen.
 - Upload-Rahmen `FD cmd lenL lenH payload crc16`: `01 INFO`, `02 NAME kind idx`, `10 ERASE`, `11 WRITE`, `12 CRC`, `13 APPLY` (siehe `firmware/src/ota.h`).

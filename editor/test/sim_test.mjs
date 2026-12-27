@@ -76,6 +76,7 @@ cf = await g.settings();
 ok(!cf.eqOn && cf.cabR === 1 && cf.pedalIn && cf.midiSendOff && !cf.midiRecvOff && cf.midiCcOff && cf.bigDisplay && cf.midiCh === 16, 'SSET: EQ, CAB R, Pedal-Ziel, MIDI, Grossanzeige, Kanal');
 await g.setSetting(SET.CAB_GLOBAL, 0); cf = await g.settings(); ok(cf.cabOff, 'SSET: Cab global aus');
 let rejected = false; try { await g.setSetting(SET.CAB_R, 5); } catch { rejected = true; } ok(rejected, 'SSET: CAB R ausserhalb abgelehnt');
+ok(cf.inputLevel === 0, 'Input level: Standard 0 dB'); await g.setSetting(SET.INPUT_LEVEL, 14); cf = await g.settings(); ok(cf.inputLevel === -6, 'Input level: -6 dB');
 await g.setSetting(SET.TUNER, 1); cf = await g.settings();
 ok(cf.view === 2 && cf.tuner && Math.abs(cf.tuner.hz - 82.4) < 1e-9 && cf.tuner.conf === 120, 'Tuner: laeuft, Frequenz 82,4 Hz');
 await g.setSetting(SET.TUNER, 0); cf = await g.settings(); ok(cf.view === 0 && cf.tuner === null, 'Tuner: beendet');

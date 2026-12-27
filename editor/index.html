@@ -150,6 +150,8 @@
       <div class="card" id="settings">
   <h2>Device settings</h2>
   <div class="block">
+    <label class="row">Input level <input type="range" id="inLevel" min="-20" max="20" step="1" value="0"> <output id="inLevelV">0 dB</output></label>
+    <p class="hint">Matches the device to your guitar, for all presets. It comes before the IN meter, the gate and the Gain knob. It cannot remove distortion that already happens at the input jack.</p>
     <label class="row">MIDI channel <select id="midiCh"></select></label>
     <div class="head"><h3>MIDI send program change</h3><label class="sw"><input type="checkbox" id="midiSend"><span></span></label></div>
     <div class="head"><h3>MIDI receive program change</h3><label class="sw"><input type="checkbox" id="midiRecv"><span></span></label></div>

@@ -41,6 +41,7 @@ typedef struct { uint8_t on; uint16_t type; uint16_t p[12]; } blk_state_t;
 static blk_state_t blk[16];                   /* index = block - 0xF0 */
 static int cur_model = -1;                    /* aktives Modell aus dem Profilpaket */
 static uint16_t glob[8];                      /* FB 80.. */
+static float in_trim_db;                      /* FB 89: globaler Eingangspegel, Wert = dB + 20 */
 volatile bridge_stats_t g_bridge;
 
 void LPUART5_IRQHandler(void)
@@ -121,6 +122,7 @@ static void apply(void)
     const blk_state_t *a = &blk[BLK_AMP - 0xF0], *c = &blk[BLK_CAB - 0xF0];
     p.amp_on      = a->on;
     p.model_slot  = a->type;
+    p.in_trim_db  = in_trim_db;
     p.in_gain_db  = (k(a->p[2]) - 0.5f) * 40.0f;     /* gain   -20 .. +20 dB */
     p.bass_db     = (k(a->p[3]) - 0.5f) * 24.0f;     /* bass   -12 .. +12 dB */
     p.mid_db      = (k(a->p[4]) - 0.5f) * 24.0f;
@@ -178,6 +180,7 @@ static void handle_frame(const uint8_t *f)
     if (b == 0xE0 && prm == 0x83) { send4(0xE0, 0x84, 0x00, 0x00); return; }   /* SAI mode: ack only */
     if (b == 0xFB) {
         if (prm == 0x88) { tuner_set(val != 0); return; }                        /* FB 88: Stimmgeraet an/aus (Ausgang stumm) */
+        if (prm == 0x89) { in_trim_db = (float)(val > 40 ? 40 : val) - 20.0f; apply(); return; }
         if (prm >= 0x80 && prm < 0x88) { glob[prm - 0x80] = val; if (prm == 0x80 || prm == 0x82 || prm == 0x87) apply(); }
         if (prm == 0x86) {
             tuner_set(0);                                            /* GD32 (neu) gestartet: Stimmgeraet sicher aus */                                       /* GD32 fragt nach "DSP ready": immer antworten (GD32 kann ohne RT-Reset neu starten), hoechstens alle 300 ms */

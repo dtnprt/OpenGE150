@@ -5,7 +5,7 @@ import { PACK_ADDR } from './pack.js';
 const HDR = [0xf0, 0x7d, 0x4f, 0x47];
 export const BLK = { AMP: 2, CAB: 3, NS: 4, EQ: 5 };
 // ids of the SSET command (0x17), see docs/EDITOR_PROTOCOL.md
-export const SET = { EQ: 0, CAB_R: 1, PEDAL_TARGET: 2, MIDI_SEND: 3, MIDI_RECV: 4, MIDI_CC: 5, CAB_GLOBAL: 6, BIG_DISPLAY: 7, MIDI_CH: 8, TUNER: 9, STORE: 10 };
+export const SET = { EQ: 0, CAB_R: 1, PEDAL_TARGET: 2, MIDI_SEND: 3, MIDI_RECV: 4, MIDI_CC: 5, CAB_GLOBAL: 6, BIG_DISPLAY: 7, MIDI_CH: 8, TUNER: 9, STORE: 10, INPUT_LEVEL: 11 };
 
 export class DeviceError extends Error {}
 export const midiSupported = () => typeof navigator !== 'undefined' && !!navigator.requestMIDIAccess;
@@ -137,6 +137,7 @@ export class Ge150 {
     return {
       eqOn: !!d[0], cabR: d[1], pedalIn: !!d[2], midiSendOff: !!(d[3] & 1), midiRecvOff: !!(d[3] & 2), midiCcOff: !!(d[3] & 4), cabOff: !!(d[3] & 8), bigDisplay: !!(d[3] & 16),
       midiCh: d[4], pedalMode: !!d[5], view: d[6], nCab: d[7], tuner: d[11] ? { hz: ((d[8] << 7) | d[9]) / 10, conf: d[10] } : null,
+      inputLevel: d.length > 12 ? d[12] - 20 : null,      // dB, null = firmware before GD32 v0.24
     };
   }
   async setSetting(id, value) {

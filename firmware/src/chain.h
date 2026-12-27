@@ -11,6 +11,7 @@
 typedef struct {
     bool  amp_on;          /* NAM active (else bypass) */
     int   model_slot;
+    float in_trim_db;      /* globaler Eingangspegel: vor Pegelanzeige, Gate und Gain */
     float in_gain_db;      /* before NAM */
     float bass_db, mid_db, treble_db, presence_db;
     bool  cab_on;

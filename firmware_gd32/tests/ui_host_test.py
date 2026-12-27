@@ -75,6 +75,10 @@ int main(int c, char **v) {
     preset_select(1); ok(!ped_mode && ped_val == 4095, "Preset 2: Pedal aus, volle Lautstaerke"); preset_select(0); ok(ped_mode && ped_val == 0, "zurueck zu Preset 1: an, sofort richtiger Wert");
     sx(2, 4, 0); ok(sx_out[4] == 0x44 && sx_out[5 + 30] == 6, "PGET liefert Pedal an + Ziel IN");
     rt_ver_ok = 1; rt_vmin = H_RT_MINOR; stm_open(); shot("4_menu"); stm_sel = 0; stm_change(1, 0); ok(!ped_mode, "Menue, erste Zeile schaltet das Pedal"); stm_close(); shot("5_hinweis"); run(2500); shot("6_wieder_aus");
+    stm_open(); stm_sel = 3; stm_change(6, 0); ok(in_trim == 6 && u_[0] == 0xFB && u_[1] == 0x89 && u_[4] == 26, "Input level +6 dB geht als FB 89 an den RT"); shot("9_input");
+    stm_change(100, 0); ok(in_trim == 20, "Input level oben begrenzt"); stm_change(-100, 0); ok(in_trim == -20, "Input level unten begrenzt"); stm_change(0, 1); ok(in_trim == 0, "Druck = 0 dB");
+    stm_change(-7, 0); stm_close(); in_trim = 0; boot(); ok(in_trim == -7, "Input level nach Neustart erhalten"); preset_select(1); ok(in_trim == -7, "Input level gilt fuer alle Presets"); preset_select(0);
+    sx(4, 0x17, 11, 0, 41); ok(sx_out[5] == 1 && in_trim == -7, "SSET 11: 41 abgelehnt"); sx(4, 0x17, 11, 0, 23); ok(sx_out[5] == 0 && in_trim == 3, "SSET 11: +3 dB"); sx(1, 0x16); ok(sx_out[4] == 0x56 && sx_on == 19 && sx_out[17] == 23, "SGET liefert Input level");
     ned_open(); shot("7_name"); ned_close(0); set_flags |= SF_BIG; draw_all(); shot("8_gross"); set_flags &= ~SF_BIG; draw_all();
     h_poll = 1; h_models = 2; sx(9, 0x20, 0, 0x7D, 0x13, 0, 0, 0, 0, 0); run(1000); ok(n_amp == 2, "Upload bei verbundenem Editor (Abfrage alle 100 ms): neue Modelle erscheinen");
     puts(fails ? "FEHLER" : "alle Tests ok"); return fails;
